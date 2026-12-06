@@ -4,6 +4,7 @@ import com.wumi.common.Result;
 import com.wumi.dto.PostRequest;
 import com.wumi.service.PostService;
 import com.wumi.vo.PostDetailVO;
+import com.wumi.vo.PublishResultVO;
 import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +26,7 @@ public class PostController {
     }
 
     @PostMapping
-    public Result<Long> publish(@Valid @RequestBody PostRequest req) {
+    public Result<PublishResultVO> publish(@Valid @RequestBody PostRequest req) {
         return Result.ok(postService.publish(req));
     }
 

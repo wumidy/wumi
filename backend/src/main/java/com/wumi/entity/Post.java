@@ -2,6 +2,7 @@ package com.wumi.entity;
 
 import lombok.Data;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Data
@@ -16,6 +17,8 @@ public class Post {
     private Integer isAnnouncement;// 是否公告
     private Integer streakDays;    // 打卡连续天数
     private String theme;          // 打卡主题
+    private LocalDate checkinDate; // 打卡日期（type=1 时写入）
+    private Integer checkinStatus; // 打卡状态 0进行中/1已完结
     private Integer imageCount;
     private Integer likeCount;
     private Integer commentCount;

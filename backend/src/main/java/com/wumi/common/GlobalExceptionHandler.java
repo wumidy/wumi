@@ -1,6 +1,7 @@
 package com.wumi.common;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -25,6 +26,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public Result<Void> handleMaxUpload(MaxUploadSizeExceededException e) {
         return Result.fail("文件过大，单张图片不能超过 15MB");
+    }
+
+    @ExceptionHandler(DuplicateKeyException.class)
+    public Result<Void> handleDuplicateKey(DuplicateKeyException e) {
+        return Result.fail("操作冲突，请勿重复提交");
     }
 
     @ExceptionHandler(Exception.class)

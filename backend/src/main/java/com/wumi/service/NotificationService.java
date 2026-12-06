@@ -16,5 +16,7 @@ public interface NotificationService {
 
     void notifyFriendRequest(Long toUserId, Long fromUserId);
 
+    void notifyCheckinReminder(Long userId);
+
     void markFriendRequestRead(Long userId, Long actorId);
 }

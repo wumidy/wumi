@@ -118,6 +118,8 @@
   .chip.public{background:#ecfdf3;color:var(--ok);}
   .chip.announce{background:#fff8ec;color:var(--warn);border:1px solid #fbe6bf;}
   .chip.featured{background:#fff1f3;color:var(--danger);}
+  .chip.checkin{background:#fff3e0;color:#e65100;}
+  .chip.finished{background:#ecfdf3;color:var(--ok);}
   .post .p-body{font-size:14px;line-height:1.8;margin:12px 0;}
   .p-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;}
   .p-imgs .ph{height:150px;border-radius:12px;background:linear-gradient(135deg,#e9edf5,#dde4ef);}
@@ -234,6 +236,7 @@
     <div class="nav-item" id="nav-friends" onclick="switchView('friends')">👥<span>好友</span></div>
     <div class="nav-item" id="nav-circle" onclick="switchView('circle')">⭕<span>圈子</span></div>
     <div class="nav-item" id="nav-self" onclick="switchView('self')">🔒<span>仅自己</span></div>
+    <div class="nav-item" id="nav-checkin" onclick="switchView('checkin')">📅<span>打卡</span></div>
     <div class="nav-item" id="nav-favs" onclick="switchView('favs')">🔖<span>收藏</span></div>
     <div class="nav-item" id="nav-featured" onclick="switchView('featured')">⭐<span>精品</span></div>
     <div class="nav-item" onclick="openAIChat()">🤖<span>哈基弥</span></div>
@@ -363,6 +366,24 @@
         </div>
       </section>
 
+      <!-- ===== 打卡视图 ===== -->
+      <section class="view" id="view-checkin">
+        <div style="background:var(--card);border-radius:16px;padding:16px 18px;margin-bottom:16px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+            <button class="btn ghost sm" type="button" onclick="changeCheckinMonth(-1)">‹ 上月</button>
+            <div id="checkinMonthTitle" style="font-weight:600;font-size:15px"></div>
+            <button class="btn ghost sm" type="button" onclick="changeCheckinMonth(1)">下月 ›</button>
+          </div>
+          <div id="checkinCalBox"></div>
+          <div style="margin-top:10px;font-size:12px;color:var(--t3)">蓝色 = 当天已打卡，悬停查看连续天数</div>
+        </div>
+        <div style="font-weight:600;font-size:15px;margin-bottom:12px">我的打卡记录</div>
+        <div id="checkinFeed"></div>
+        <div style="text-align:center;padding:16px 0">
+          <button class="btn ghost" id="btnLoadMoreCheckin" onclick="loadCheckinFeed(false)" style="display:none">加载更多</button>
+        </div>
+      </section>
+
       <!-- ===== 个人主页 ===== -->
       <section class="view" id="view-profile">
         <div class="profile-cover"></div>
@@ -428,8 +449,15 @@
         <label class="vis-chip" style="cursor:pointer"><input type="radio" name="postType" value="checkin" onchange="toggleCheckin()" style="accent-color:var(--primary)"> 📅 打卡</label>
       </div>
       <div class="field" id="checkinField" style="display:none;margin-top:10px">
-        <label>打卡主题（如：早起 / 健身 / 阅读）</label>
-        <input type="text" placeholder="输入打卡主题">
+        <label>打卡主题</label>
+        <select id="checkinCategory" onchange="onCheckinCategory()" style="width:100%;padding:9px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px">
+          <option value="学习">学习</option>
+          <option value="早起">早起</option>
+          <option value="健身">健身</option>
+          <option value="custom">自定义</option>
+        </select>
+        <input type="text" id="checkinCustom" maxlength="50" placeholder="自定义后缀（可选，如 redis → 学习redis）" style="margin-top:8px">
+        <label style="margin-top:10px;display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer"><input type="checkbox" id="chkFinish" style="accent-color:var(--primary)"> ✅ 本次为完结打卡（完成目标）</label>
       </div>
       <div class="vis-row" id="visRow">
         <div class="vis-chip" data-vis="self" onclick="pickVis('self')">🔒 仅自己</div>
@@ -604,17 +632,17 @@
 <script src="js/wangEditor/index.js"></script>
 <script src="js/api.js"></script>
 <script>
-  const titles={square:'广场',friends:'好友',circle:'圈子',self:'仅自己',favs:'收藏',featured:'精品',profile:'个人主页'};
+  const titles={square:'广场',friends:'好友',circle:'圈子',self:'仅自己',favs:'收藏',featured:'精品',profile:'个人主页',checkin:'打卡'};
   const state={view:'square', vis:'friends', dFolded:false, profileUser:'雾弥', profileFrom:'square', profileTarget:null};
   let myCircles = []; // 我加入的圈子（loadCircles 缓存）
   // 当前登录用户：原型默认雾弥（管理员）；普通用户登录时 isAdmin 应为 false，后台入口不可见/不可跳转
   let currentUser={name:'', isAdmin:false};
   function switchView(v){
     state.view=v;
-    ['square','friends','circle','self','favs','featured','profile'].forEach(x=>{
+    ['square','friends','circle','self','favs','featured','profile','checkin'].forEach(x=>{
       document.getElementById('view-'+x).classList.toggle('active',x===v);
     });
-    ['square','friends','circle','self','favs','featured','profile'].forEach(x=>{
+    ['square','friends','circle','self','favs','featured','profile','checkin'].forEach(x=>{
       const n=document.getElementById('nav-'+x); if(n) n.classList.toggle('active',x===v);
     });
     document.getElementById('cTitle').textContent=titles[v];
@@ -629,6 +657,7 @@
     applyDState();
     // 归属视图切换时重新加载 Feed
     if(['square','friends','circle','self','profile'].includes(v)){ loadFeed(true); }
+    if(v==='checkin'){ renderCheckinCalendar(); loadCheckinFeed(true); }
   }
   let currentCircleId = null;
   function openCircle(id){
@@ -643,8 +672,14 @@
     state.profileTarget = null;
     document.getElementById('profileName').textContent = dn;
     document.getElementById('profileHandle').textContent = currentUser.name ? '@' + currentUser.name : '';
-    document.getElementById('profileAv').textContent = dn ? dn[0] : '?';
-    document.getElementById('profileAv').style.background = '#5b7cfa';
+    const av = document.getElementById('profileAv');
+    if(currentUser.avatar){
+      av.style.background = "url('" + currentUser.avatar + "') center / cover";
+      av.textContent = '';
+    }else{
+      av.style.background = '#5b7cfa';
+      av.textContent = dn ? dn[0] : '?';
+    }
     document.getElementById('profileBio').textContent = currentUser.bio || '';
     document.getElementById('btnEditProfile').style.display = '';
     document.getElementById('btnDelFriend').style.display = 'none';
@@ -684,7 +719,7 @@
   async function initUser(){
     try{
       const me = await api('/user/me');
-      currentUser = {id: me.id, name: me.username, displayName: me.displayName || '', isAdmin: me.isAdmin === 1, bio: me.bio || ''};
+      currentUser = {id: me.id, name: me.username, displayName: me.displayName || '', isAdmin: me.isAdmin === 1, bio: me.bio || '', avatar: me.avatar || ''};
       document.getElementById('navAdmin').style.display = currentUser.isAdmin ? '' : 'none';
       document.getElementById('editUsername').value = me.username;
       document.getElementById('editBio').value = me.bio || '';
@@ -817,13 +852,17 @@
     }catch(e){}
   }
   function renderNotification(n){
-    const avatar = n.actorAvatar
-      ? '<div class="n-av" style="background-image:url(\''+n.actorAvatar+'\');background-size:cover;background-position:center"></div>'
-      : '<div class="n-av" style="background:#5b7cfa">'+(n.actorName?n.actorName[0]:'?')+'</div>';
+    const isReminder = n.type === 'checkin_reminder';
+    const avatar = isReminder
+      ? '<div class="n-av" style="background:#fff3e0">📅</div>'
+      : (n.actorAvatar
+        ? '<div class="n-av" style="background-image:url(\''+n.actorAvatar+'\');background-size:cover;background-position:center"></div>'
+        : '<div class="n-av" style="background:#5b7cfa">'+(n.actorName?n.actorName[0]:'?')+'</div>');
     const unread = n.isRead === 0 ? ' unread' : '';
     const dot = n.isRead === 0 ? '<div class="n-dot"></div>' : '';
     let click = '';
     if(n.type === 'friend_request'){ click = "openAddFriend();"; }
+    else if(isReminder){ click = "switchView('checkin');"; }
     else if(n.postId){ click = "openDetail("+n.postId+")"; }
     return '<div class="notify'+unread+'" onclick="readOne('+n.id+');'+click+'">'
       + avatar
@@ -886,6 +925,68 @@
     const v=document.querySelector('input[name=postType]:checked').value;
     document.getElementById('checkinField').style.display = (v==='checkin') ? 'block' : 'none';
   }
+  // 打卡主题分类切换：更新自定义输入框提示
+  function onCheckinCategory(){
+    const cat = document.getElementById('checkinCategory').value;
+    const inp = document.getElementById('checkinCustom');
+    inp.placeholder = (cat === 'custom') ? '输入自定义主题名（必填）' : ('自定义后缀（可选，如 redis → '+cat+'redis）');
+  }
+  // ===== 打卡日历 =====
+  let checkinYear = new Date().getFullYear();
+  let checkinMonth = new Date().getMonth() + 1;
+  function changeCheckinMonth(delta){
+    checkinMonth += delta;
+    if(checkinMonth < 1){ checkinMonth = 12; checkinYear--; }
+    if(checkinMonth > 12){ checkinMonth = 1; checkinYear++; }
+    renderCheckinCalendar();
+  }
+  async function renderCheckinCalendar(){
+    document.getElementById('checkinMonthTitle').textContent = checkinYear + ' 年 ' + checkinMonth + ' 月';
+    let days = [];
+    try{
+      days = await api('/checkins/calendar', {params:{year: checkinYear, month: checkinMonth}}) || [];
+    }catch(e){ days = []; }
+    const map = {};
+    days.forEach(d => { map[String(d.date)] = d.streak; });
+    const first = new Date(checkinYear, checkinMonth-1, 1);
+    const startDow = first.getDay();
+    const total = new Date(checkinYear, checkinMonth, 0).getDate();
+    const now = new Date();
+    const todayStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0');
+    let html = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center">';
+    ['日','一','二','三','四','五','六'].forEach(w => html += '<div style="font-size:12px;color:var(--t3);padding:4px 0">'+w+'</div>');
+    for(let i=0;i<startDow;i++) html += '<div></div>';
+    for(let d=1; d<=total; d++){
+      const ds = checkinYear + '-' + String(checkinMonth).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+      const streak = map[ds];
+      const isToday = ds === todayStr;
+      const bg = streak ? 'background:var(--primary);color:#fff;' : (isToday ? 'background:var(--primary-weak);' : 'background:var(--side-2);');
+      const tip = streak ? ('已打卡 · 连续 '+streak+' 天') : (isToday ? '今天' : '未打卡');
+      html += '<div style="padding:8px 0;border-radius:8px;font-size:13px;'+bg+'" title="'+tip+'">'+d+'</div>';
+    }
+    html += '</div>';
+    document.getElementById('checkinCalBox').innerHTML = html;
+  }
+  // ===== 我的打卡记录 =====
+  let checkinFeedCursor = null;
+  async function loadCheckinFeed(reset){
+    if(reset){ checkinFeedCursor = null; }
+    try{
+      const params = {limit: 20};
+      if(checkinFeedCursor){ params.cursor = checkinFeedCursor; }
+      const data = await api('/checkins', {params});
+      const list = data.list || [];
+      const box = document.getElementById('checkinFeed');
+      if(reset){ box.innerHTML = ''; }
+      list.forEach(p => { feedPosts[p.id] = p; box.insertAdjacentHTML('beforeend', renderPost(p)); });
+      checkinFeedCursor = data.nextCursor;
+      const btn = document.getElementById('btnLoadMoreCheckin');
+      if(btn) btn.style.display = data.nextCursor ? '' : 'none';
+      if(reset && !list.length){
+        box.innerHTML = '<div style="color:var(--t3);font-size:13px;padding:20px;text-align:center">还没有打卡记录，发一条打卡帖开始吧</div>';
+      }
+    }catch(e){}
+  }
   // 富文本编辑
   let wangEditor = null;
   function initWangEditor(){
@@ -938,7 +1039,18 @@
     if(!contentText && images.length === 0){ alert('正文和图片不能同时为空'); return; }
     const featured = document.getElementById('chkFeatured').checked;
     const announcement = document.getElementById('chkAnnounce').checked;
+    const typeVal = document.querySelector('input[name=postType]:checked').value;
+    const isCheckin = typeVal === 'checkin';
+    let theme = '';
+    if(isCheckin){
+      const cat = document.getElementById('checkinCategory').value;
+      const custom = document.getElementById('checkinCustom').value.trim();
+      theme = cat === 'custom' ? custom : (custom ? cat + custom : cat);
+      if(!theme){ alert('请填写打卡主题'); return; }
+    }
     const body = {content, visibility, images};
+    if(isCheckin){ body.type = 1; body.theme = theme; }
+    if(isCheckin && document.getElementById('chkFinish').checked){ body.finish = true; }
     if(circleIds.length) body.circleIds = circleIds;
     if(featured) body.featured = true;
     if(announcement) body.announcement = true;
@@ -947,13 +1059,15 @@
         await api('/posts/' + editPostId, {method:'PUT', body});
         alert('已保存');
       }else{
-        await api('/posts', {method:'POST', body});
-        alert('发布成功');
+        const data = await api('/posts', {method:'POST', body});
+        alert(isCheckin && data.streakDays ? ('🎉 打卡成功，已坚持 ' + data.streakDays + ' 天') : '发布成功');
       }
       if(wangEditor) wangEditor.setHtml('<p><br></p>');
       closeModal('maskComposer');
       pendingImgs = []; renderCompImgs();
       editPostId = null;
+      document.getElementById('checkinCustom').value = '';
+      document.getElementById('chkFinish').checked = false;
       loadFeed(true);
     }catch(e){ alert(e.message); }
   }
@@ -978,6 +1092,10 @@
   }
   function postTags(p){
     let t = visTag(p);
+    if(p.type === 1){
+      t += '<span class="chip checkin">📅 '+escapeHtml(p.theme||'打卡')+' · 坚持 '+(p.streakDays||0)+' 天</span>';
+      if(p.checkinStatus === 1) t += '<span class="chip finished">✅ 已完结</span>';
+    }
     if(p.isFeatured === 1) t += '<span class="chip featured">⭐ 精品</span>';
     if(p.isAnnouncement === 1) t += '<span class="chip announce">📢 公告</span>';
     return t;
@@ -1245,6 +1363,24 @@
         if(cb) cb.checked = true;
       });
     }
+    const typeRadio = document.querySelector('input[name=postType][value="'+(p.type===1?'checkin':'normal')+'"]');
+    if(typeRadio) typeRadio.checked = true;
+    if(p.type === 1 && p.theme){
+      const cats = ['学习','早起','健身'];
+      const matched = cats.find(c => p.theme.startsWith(c));
+      const sel = document.getElementById('checkinCategory');
+      if(matched){
+        sel.value = matched;
+        document.getElementById('checkinCustom').value = p.theme.substring(matched.length);
+      }else{
+        sel.value = 'custom';
+        document.getElementById('checkinCustom').value = p.theme;
+      }
+    }else{
+      document.getElementById('checkinCustom').value = '';
+    }
+    document.getElementById('chkFinish').checked = (p.checkinStatus === 1);
+    toggleCheckin();
   }
   async function delPost(id){
     if(!confirm('确认删除该动态？删除后不可恢复')) return;

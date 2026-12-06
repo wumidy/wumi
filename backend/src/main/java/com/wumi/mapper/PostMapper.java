@@ -2,6 +2,7 @@ package com.wumi.mapper;
 
 import com.wumi.entity.Post;
 import com.wumi.vo.AdminPostVO;
+import com.wumi.vo.CheckinDayVO;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
@@ -10,16 +11,33 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
 public interface PostMapper {
 
-    @Insert("INSERT INTO posts(user_id, type, content, visibility, is_featured, is_announcement, streak_days, theme, image_count, like_count, comment_count, is_edited, create_time, update_time) " +
-            "VALUES(#{userId}, #{type}, #{content}, #{visibility}, #{isFeatured}, #{isAnnouncement}, #{streakDays}, #{theme}, #{imageCount}, #{likeCount}, #{commentCount}, #{isEdited}, #{createTime}, #{updateTime})")
+    @Insert("INSERT INTO posts(user_id, type, content, visibility, is_featured, is_announcement, streak_days, theme, checkin_date, checkin_status, image_count, like_count, comment_count, is_edited, create_time, update_time) " +
+            "VALUES(#{userId}, #{type}, #{content}, #{visibility}, #{isFeatured}, #{isAnnouncement}, #{streakDays}, #{theme}, #{checkinDate}, #{checkinStatus}, #{imageCount}, #{likeCount}, #{commentCount}, #{isEdited}, #{createTime}, #{updateTime})")
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(Post post);
+
+    // 昨天同主题打卡的最后一条 streak_days（连续天数计算用）
+    @Select("SELECT streak_days FROM posts WHERE user_id = #{userId} AND type = 1 AND theme = #{theme} AND checkin_date = #{checkinDate} ORDER BY id DESC LIMIT 1")
+    Integer findYesterdayStreak(@Param("userId") Long userId, @Param("theme") String theme, @Param("checkinDate") LocalDate checkinDate);
+
+    // 今天同主题是否已打卡（防刷预检）
+    @Select("SELECT COUNT(*) FROM posts WHERE user_id = #{userId} AND type = 1 AND theme = #{theme} AND checkin_date = #{checkinDate}")
+    int countTodayCheckin(@Param("userId") Long userId, @Param("theme") String theme, @Param("checkinDate") LocalDate checkinDate);
+
+    // 打卡日历：某月每天的打卡日期与当天最大连续天数
+    @Select("SELECT checkin_date AS date, MAX(streak_days) AS streak FROM posts WHERE user_id = #{userId} AND type = 1 AND checkin_date BETWEEN #{start} AND #{end} GROUP BY checkin_date ORDER BY checkin_date")
+    List<CheckinDayVO> findCheckinCalendar(@Param("userId") Long userId, @Param("start") LocalDate start, @Param("end") LocalDate end);
+
+    // 打卡提醒：昨天打过卡、今天还没打的用户
+    @Select("SELECT DISTINCT user_id FROM posts WHERE type = 1 AND checkin_date = #{yesterday} AND user_id NOT IN (SELECT user_id FROM posts WHERE type = 1 AND checkin_date = #{today})")
+    List<Long> findUsersNeedReminder(@Param("yesterday") LocalDate yesterday, @Param("today") LocalDate today);
 
     @Select("SELECT * FROM posts WHERE id = #{id}")
     Post findById(Long id);
@@ -56,6 +74,14 @@ public interface PostMapper {
             + " ORDER BY create_time DESC, id DESC LIMIT #{limit}"
             + "</script>")
     List<Post> findUserPosts(@Param("userId") Long userId, @Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    // 我的打卡记录（type=1）
+    @Select("<script>"
+            + "SELECT * FROM posts WHERE user_id = #{userId} AND type = 1"
+            + "<if test='cursorTime != null'> AND (create_time &lt; #{cursorTime} OR (create_time = #{cursorTime} AND id &lt; #{cursorId}))</if>"
+            + " ORDER BY create_time DESC, id DESC LIMIT #{limit}"
+            + "</script>")
+    List<Post> findCheckins(@Param("userId") Long userId, @Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
 
     // 仅自己视图：自己的「仅自己」动态
     @Select("<script>"

@@ -22,12 +22,14 @@ import com.wumi.vo.FeedVO;
 import com.wumi.vo.PostDetailVO;
 import com.wumi.vo.PostImageVO;
 import com.wumi.vo.PostVO;
+import com.wumi.vo.PublishResultVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -73,7 +75,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional
-    public Long publish(PostRequest req) {
+    public PublishResultVO publish(PostRequest req) {
         Long userId = UserContext.getRequired();
         String content = normalizeContent(req.getContent());
         List<PostImageRequest> images = req.getImages() == null ? List.of() : req.getImages();
@@ -96,9 +98,10 @@ public class PostServiceImpl implements PostService {
             visibility = 3;
         }
         List<Long> circleIds = validateCircles(visibility, req.getCircleIds(), userId);
+        int type = req.getType() == null ? 0 : req.getType();
         Post post = new Post();
         post.setUserId(userId);
-        post.setType(0);
+        post.setType(type);
         post.setContent(content);
         post.setVisibility(visibility);
         post.setIsFeatured(featured ? 1 : 0);
@@ -107,10 +110,41 @@ public class PostServiceImpl implements PostService {
         post.setLikeCount(0);
         post.setCommentCount(0);
         post.setIsEdited(0);
+        post.setCheckinStatus(0);
+        int streakDays = 0;
+        if (type == 1) {
+            streakDays = applyCheckin(post, userId, req.getTheme());
+            if (Boolean.TRUE.equals(req.getFinish())) {
+                post.setCheckinStatus(1);
+            }
+        }
         postMapper.insert(post);
         saveMedia(post.getId(), images);
         saveCircles(post.getId(), circleIds);
-        return post.getId();
+        PublishResultVO vo = new PublishResultVO();
+        vo.setId(post.getId());
+        if (type == 1) {
+            vo.setStreakDays(streakDays);
+        }
+        return vo;
+    }
+
+    // 打卡：校验主题、防刷、计算连续天数、写入打卡日期，返回连续天数
+    private int applyCheckin(Post post, Long userId, String theme) {
+        if (theme == null || theme.isBlank()) {
+            throw new BusinessException("请填写打卡主题");
+        }
+        theme = theme.trim();
+        post.setTheme(theme);
+        LocalDate today = LocalDate.now(ZONE);
+        if (postMapper.countTodayCheckin(userId, theme, today) > 0) {
+            throw new BusinessException("今天已打卡过「" + theme + "」，明天再来吧");
+        }
+        Integer yesterday = postMapper.findYesterdayStreak(userId, theme, today.minusDays(1));
+        int streakDays = yesterday == null ? 1 : yesterday + 1;
+        post.setStreakDays(streakDays);
+        post.setCheckinDate(today);
+        return streakDays;
     }
 
     @Override
@@ -251,6 +285,34 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
+    public FeedVO checkinFeed(String cursor, int limit) {
+        Long userId = UserContext.getRequired();
+        int limitClamped = Math.min(Math.max(limit, 1), MAX_LIMIT);
+        int fetch = limitClamped + 1;
+        LocalDateTime cursorTime = null;
+        Long cursorId = null;
+        if (cursor != null && !cursor.isEmpty()) {
+            try {
+                long[] c = decodeCursor(cursor);
+                cursorTime = toLocalDateTime(c[0]);
+                cursorId = c[1];
+            } catch (Exception ignore) {
+            }
+        }
+        List<Post> posts = postMapper.findCheckins(userId, cursorTime, cursorId, fetch);
+        boolean hasMore = posts.size() > limitClamped;
+        List<Post> page = hasMore ? posts.subList(0, limitClamped) : posts;
+        List<PostVO> list = new ArrayList<>();
+        for (Post p : page) {
+            list.add(toPostVO(p));
+        }
+        FeedVO vo = new FeedVO();
+        vo.setList(list);
+        vo.setNextCursor(hasMore ? encodeCursor(page.get(page.size() - 1)) : null);
+        return vo;
+    }
+
+    @Override
     public PostDetailVO detail(Long postId) {
         Long userId = UserContext.getRequired();
         Post post = postMapper.findById(postId);
@@ -373,6 +435,10 @@ public class PostServiceImpl implements PostService {
         vo.setCommentCount(post.getCommentCount());
         vo.setIsFeatured(post.getIsFeatured());
         vo.setIsAnnouncement(post.getIsAnnouncement());
+        vo.setType(post.getType());
+        vo.setTheme(post.getTheme());
+        vo.setStreakDays(post.getStreakDays());
+        vo.setCheckinStatus(post.getCheckinStatus());
         if (post.getVisibility() != null && post.getVisibility() == 2) {
             vo.setCircleIds(postCircleMapper.findCircleIds(post.getId()));
             vo.setCircleNames(postCircleMapper.findCircleNames(post.getId()));

@@ -122,6 +122,17 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional
+    public void notifyCheckinReminder(Long userId) {
+        Notification notif = new Notification();
+        notif.setUserId(userId);
+        notif.setType("checkin_reminder");
+        notif.setContent("别忘了今天的打卡哦，坚持就是胜利 📅");
+        notif.setIsRead(0);
+        notificationMapper.insert(notif);
+    }
+
+    @Override
     public void markFriendRequestRead(Long userId, Long actorId) {
         notificationMapper.markFriendRequestRead(userId, actorId);
     }

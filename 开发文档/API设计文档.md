@@ -29,6 +29,7 @@
 | AI 助手 | 2 | 42-43 |
 | 邀请码 | 1 | 44 |
 | 管理员 | 12 | 45-56 |
+| 打卡 | 2 | 57-58 |
 
 ## 3. 接口详细设计
 
@@ -141,9 +142,10 @@
 
 **24. POST /api/posts — 发布动态**
 - 说明：富文本 + 图片 + 可见性；支持打卡类型、精品/公告标志、@提及、#引用。
-- Body：`{ content, visibility, type?, theme?, images:[{url, thumbUrl, positionInBody?}], videos:[{url}], circleIds?, mentions:[userId], quotes:[postId], featured?, announcement? }`
+- Body：`{ content, visibility, type?, theme?, finish?, images:[{url, thumbUrl, positionInBody?}], videos:[{url}], circleIds?, mentions:[userId], quotes:[postId], featured?, announcement? }`
 - 说明：`circleIds` 仅 visibility=2 时传；`featured/announcement` 仅管理员可勾选，且要求 visibility=3。
-- 响应：`data = { id }`
+- 打卡：`type=1` 时 `theme` 必填（≤50 字，前端下拉「学习/早起/健身」+ 可选自定义后缀）；`finish=true` 表示完结打卡（`checkin_status=1`）。后端计算 `streak_days`（昨天同主题打过 → +1，否则重置 1），并写入 `checkin_date`；同一用户+同主题+同自然日只允许一次（数据库唯一索引 `uk_checkin` 兜底，重复返回「今天已打卡过」）。
+- 响应：`data = { id, streakDays? }`（打卡贴返回 streakDays 供前端提示「已坚持 N 天」）。
 
 **25. PUT /api/posts/{id} — 编辑动态**
 - 说明：作者编辑正文/图片/可见性；精品/公告编辑时可见性锁广场；收窄可见性后无权者互动级联删除。
@@ -284,6 +286,20 @@
 **56. POST /api/admin/stickers/{id}/reject — 驳回表情包**
 - 响应：`data = null`
 
+### 3.13 打卡
+
+**57. GET /api/checkins/calendar — 打卡日历**
+- 说明：返回某月每天的打卡记录（跨主题合并，取当天最大连续天数）；用于月历颜色标记。
+- Query：`year`、`month`
+- 响应：`data = [ { date: "2026-12-06", streak: 5 }, ... ]`
+
+**58. GET /api/checkins — 我的打卡记录**
+- 说明：当前用户的打卡记录（type=1 帖子），游标分页。
+- Query：`cursor`、`limit`
+- 响应：`data = { next_cursor, list:[post] }`
+
+> 打卡提醒：Spring `@Scheduled` 每天 20:00 扫描「昨天打过卡、今天还没打」的用户，插入 `notifications`（type=`checkin_reminder`），复用通知轮询推送，不单设接口。
+
 ## 4. 遗漏检查（覆盖确认）
 
 - 注册/登录/退出 ✅（1-3）
@@ -299,4 +315,4 @@
 - 注册邀请码 ✅（44）
 - 管理员（审核/账号/内容/表情包）✅（45-56）
 
-> 说明：打卡、@提及、#引用、精品/公告均**不单设接口**，而是作为「发布动态」（24）的字段/参数（type、mentions、quotes、featured、announcement）一并提交，符合「复用优于新建」。
+> 说明：打卡、@提及、#引用、精品/公告均**不单设接口**，而是作为「发布动态」（24）的字段/参数（type、mentions、quotes、featured、announcement）一并提交，符合「复用优于新建」。打卡日历单设查询接口（57）；打卡提醒走定时任务 + 通知轮询，不设接口。

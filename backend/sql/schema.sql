@@ -93,6 +93,8 @@ CREATE TABLE posts (
     is_announcement TINYINT      NOT NULL DEFAULT 0 COMMENT '是否公告',
     streak_days     INT          DEFAULT NULL COMMENT '打卡连续天数',
     theme           VARCHAR(50)  DEFAULT NULL COMMENT '打卡主题',
+    checkin_date    DATE         DEFAULT NULL COMMENT '打卡日期(仅type=1时写入,用于防刷唯一约束)',
+    checkin_status  TINYINT      NOT NULL DEFAULT 0 COMMENT '打卡状态(0进行中/1已完结)',
     image_count     INT          NOT NULL DEFAULT 0 COMMENT '图片数(冗余)',
     like_count      INT          NOT NULL DEFAULT 0 COMMENT '喜欢数(冗余)',
     comment_count   INT          NOT NULL DEFAULT 0 COMMENT '回应数(冗余)',
@@ -102,7 +104,8 @@ CREATE TABLE posts (
     PRIMARY KEY (id),
     KEY idx_visibility_time (visibility, create_time),
     KEY idx_user_time (user_id, create_time),
-    KEY idx_type_time (type, create_time)
+    KEY idx_type_time (type, create_time),
+    UNIQUE KEY uk_checkin (user_id, theme, checkin_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='动态/帖子';
 
 -- 8. 动态媒体（图片 + 视频外链）
