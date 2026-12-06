@@ -1,0 +1,149 @@
+package com.wumi.service.impl;
+
+import com.wumi.common.BusinessException;
+import com.wumi.common.UserContext;
+import com.wumi.entity.Comment;
+import com.wumi.entity.Favorite;
+import com.wumi.entity.Post;
+import com.wumi.mapper.CommentMapper;
+import com.wumi.mapper.FavoriteMapper;
+import com.wumi.mapper.LikeMapper;
+import com.wumi.mapper.PostMapper;
+import com.wumi.service.InteractionService;
+import com.wumi.service.NotificationService;
+import com.wumi.service.PostService;
+import com.wumi.vo.FeedVO;
+import com.wumi.vo.PostVO;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+@Service
+public class InteractionServiceImpl implements InteractionService {
+
+    private static final int MAX_LIMIT = 50;
+
+    private final LikeMapper likeMapper;
+    private final CommentMapper commentMapper;
+    private final FavoriteMapper favoriteMapper;
+    private final PostMapper postMapper;
+    private final PostService postService;
+    private final NotificationService notificationService;
+
+    public InteractionServiceImpl(LikeMapper likeMapper, CommentMapper commentMapper, FavoriteMapper favoriteMapper,
+                                  PostMapper postMapper, PostService postService, NotificationService notificationService) {
+        this.likeMapper = likeMapper;
+        this.commentMapper = commentMapper;
+        this.favoriteMapper = favoriteMapper;
+        this.postMapper = postMapper;
+        this.postService = postService;
+        this.notificationService = notificationService;
+    }
+
+    @Override
+    @Transactional
+    public Map<String, Object> toggleLike(Long postId) {
+        Long userId = UserContext.getRequired();
+        Post post = checkPost(postId);
+        if (likeMapper.exists(postId, userId) > 0) {
+            likeMapper.delete(postId, userId);
+            postMapper.incrLikeCount(postId, -1);
+            return Map.of("liked", false, "likeCount", Math.max(0, post.getLikeCount() - 1));
+        } else {
+            likeMapper.insert(postId, userId);
+            postMapper.incrLikeCount(postId, 1);
+            notificationService.notifyLike(postId, userId);
+            return Map.of("liked", true, "likeCount", post.getLikeCount() + 1);
+        }
+    }
+
+    @Override
+    @Transactional
+    public Long comment(Long postId, String content) {
+        Long userId = UserContext.getRequired();
+        checkPost(postId);
+        String c = content == null ? null : content.trim();
+        if (c == null || c.isEmpty()) {
+            throw new BusinessException("回应内容不能为空");
+        }
+        if (c.length() > 500) {
+            throw new BusinessException("回应不能超过 500 字");
+        }
+        Comment comment = new Comment();
+        comment.setPostId(postId);
+        comment.setUserId(userId);
+        comment.setContent(c);
+        comment.setIsAi(0);
+        commentMapper.insert(comment);
+        postMapper.incrCommentCount(postId, 1);
+        notificationService.notifyComment(postId, userId, c);
+        return comment.getId();
+    }
+
+    @Override
+    @Transactional
+    public void deleteComment(Long commentId) {
+        Long userId = UserContext.getRequired();
+        Comment comment = commentMapper.findById(commentId);
+        if (comment == null) {
+            throw new BusinessException("回应不存在");
+        }
+        if (!comment.getUserId().equals(userId)) {
+            throw new BusinessException("只能删除自己的回应");
+        }
+        commentMapper.delete(commentId);
+        postMapper.incrCommentCount(comment.getPostId(), -1);
+    }
+
+    @Override
+    @Transactional
+    public Map<String, Object> toggleFavorite(Long postId) {
+        Long userId = UserContext.getRequired();
+        Post post = checkPost(postId);
+        if (post.getIsAnnouncement() != null && post.getIsAnnouncement() == 1) {
+            throw new BusinessException("公告不能收藏");
+        }
+        if (favoriteMapper.exists(postId, userId) > 0) {
+            favoriteMapper.delete(postId, userId);
+            return Map.of("favorited", false);
+        } else {
+            favoriteMapper.insert(postId, userId);
+            return Map.of("favorited", true);
+        }
+    }
+
+    @Override
+    public FeedVO favorites(Long cursorId, int limit) {
+        Long userId = UserContext.getRequired();
+        int limitClamped = Math.min(Math.max(limit, 1), MAX_LIMIT);
+        int fetch = limitClamped + 1;
+        List<Favorite> favs = favoriteMapper.findByUser(userId, cursorId, fetch);
+        boolean hasMore = favs.size() > limitClamped;
+        List<Favorite> page = hasMore ? favs.subList(0, limitClamped) : favs;
+        List<PostVO> list = new ArrayList<>();
+        for (Favorite f : page) {
+            PostVO p = postService.getPostVO(f.getPostId());
+            if (p != null) {
+                list.add(p);
+            }
+        }
+        FeedVO vo = new FeedVO();
+        vo.setList(list);
+        vo.setNextCursor(hasMore ? String.valueOf(page.get(page.size() - 1).getId()) : null);
+        return vo;
+    }
+
+    private Post checkPost(Long postId) {
+        Post post = postMapper.findById(postId);
+        if (post == null) {
+            throw new BusinessException("动态不存在");
+        }
+        if (!postService.canView(postId)) {
+            throw new BusinessException("无权查看该动态");
+        }
+        return post;
+    }
+}

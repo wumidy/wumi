@@ -1,0 +1,115 @@
+package com.wumi.mapper;
+
+import com.wumi.entity.Post;
+import com.wumi.vo.AdminPostVO;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import java.time.LocalDateTime;
+import java.util.List;
+
+@Mapper
+public interface PostMapper {
+
+    @Insert("INSERT INTO posts(user_id, type, content, visibility, is_featured, is_announcement, streak_days, theme, image_count, like_count, comment_count, is_edited, create_time, update_time) " +
+            "VALUES(#{userId}, #{type}, #{content}, #{visibility}, #{isFeatured}, #{isAnnouncement}, #{streakDays}, #{theme}, #{imageCount}, #{likeCount}, #{commentCount}, #{isEdited}, #{createTime}, #{updateTime})")
+    @Options(useGeneratedKeys = true, keyProperty = "id")
+    int insert(Post post);
+
+    @Select("SELECT * FROM posts WHERE id = #{id}")
+    Post findById(Long id);
+
+    @Select("SELECT * FROM posts WHERE visibility = 3 ORDER BY create_time DESC, id DESC LIMIT #{limit}")
+    List<Post> findSquare(@Param("limit") int limit);
+
+    @Select("SELECT * FROM posts WHERE visibility = 3 AND (create_time < #{cursorTime} OR (create_time = #{cursorTime} AND id < #{cursorId})) ORDER BY create_time DESC, id DESC LIMIT #{limit}")
+    List<Post> findSquareBefore(@Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    // 好友视图：仅好友档，作者 = 我 或 我的好友（直接好友 ∪ 圈子成员）
+    @Select("<script>"
+            + "SELECT p.* FROM posts p WHERE p.visibility = 1 AND (p.user_id = #{userId} OR p.user_id IN ("
+            + "SELECT CASE WHEN f.user_id = #{userId} THEN f.friend_id ELSE f.user_id END FROM friendships f WHERE f.user_id = #{userId} OR f.friend_id = #{userId} "
+            + "UNION "
+            + "SELECT cm2.user_id FROM circle_members cm1 JOIN circle_members cm2 ON cm1.circle_id = cm2.circle_id WHERE cm1.user_id = #{userId} AND cm2.user_id != #{userId}))"
+            + "<if test='cursorTime != null'> AND (p.create_time &lt; #{cursorTime} OR (p.create_time = #{cursorTime} AND p.id &lt; #{cursorId}))</if>"
+            + " ORDER BY p.create_time DESC, p.id DESC LIMIT #{limit}"
+            + "</script>")
+    List<Post> findFriends(@Param("userId") Long userId, @Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    // 圈子视图：该圈子的仅圈子动态
+    @Select("<script>"
+            + "SELECT p.* FROM posts p WHERE p.visibility = 2 AND p.id IN (SELECT post_id FROM post_circles WHERE circle_id = #{circleId})"
+            + "<if test='cursorTime != null'> AND (p.create_time &lt; #{cursorTime} OR (p.create_time = #{cursorTime} AND p.id &lt; #{cursorId}))</if>"
+            + " ORDER BY p.create_time DESC, p.id DESC LIMIT #{limit}"
+            + "</script>")
+    List<Post> findCircle(@Param("circleId") Long circleId, @Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    // 个人主页视图：某用户自己的全部动态（含仅自己）
+    @Select("<script>"
+            + "SELECT * FROM posts WHERE user_id = #{userId}"
+            + "<if test='cursorTime != null'> AND (create_time &lt; #{cursorTime} OR (create_time = #{cursorTime} AND id &lt; #{cursorId}))</if>"
+            + " ORDER BY create_time DESC, id DESC LIMIT #{limit}"
+            + "</script>")
+    List<Post> findUserPosts(@Param("userId") Long userId, @Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    // 仅自己视图：自己的「仅自己」动态
+    @Select("<script>"
+            + "SELECT * FROM posts WHERE user_id = #{userId} AND visibility = 0"
+            + "<if test='cursorTime != null'> AND (create_time &lt; #{cursorTime} OR (create_time = #{cursorTime} AND id &lt; #{cursorId}))</if>"
+            + " ORDER BY create_time DESC, id DESC LIMIT #{limit}"
+            + "</script>")
+    List<Post> findSelf(@Param("userId") Long userId, @Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    // 他人主页：target 的动态中，当前用户可见的（广场 / 仅好友且互为好友 / 仅圈子且同在该圈子）
+    @Select("<script>"
+            + "SELECT p.* FROM posts p WHERE p.user_id = #{targetUserId} AND ("
+            + "p.visibility = 3 "
+            + "OR (p.visibility = 1 AND ("
+            + "EXISTS (SELECT 1 FROM friendships f WHERE (f.user_id = #{me} AND f.friend_id = #{targetUserId}) OR (f.user_id = #{targetUserId} AND f.friend_id = #{me})) "
+            + "OR EXISTS (SELECT 1 FROM circle_members cm1 JOIN circle_members cm2 ON cm1.circle_id = cm2.circle_id WHERE cm1.user_id = #{me} AND cm2.user_id = #{targetUserId})"
+            + ")) "
+            + "OR (p.visibility = 2 AND EXISTS (SELECT 1 FROM post_circles pc JOIN circle_members cm ON pc.circle_id = cm.circle_id WHERE pc.post_id = p.id AND cm.user_id = #{me}))"
+            + ")"
+            + "<if test='cursorTime != null'> AND (p.create_time &lt; #{cursorTime} OR (p.create_time = #{cursorTime} AND p.id &lt; #{cursorId}))</if>"
+            + " ORDER BY p.create_time DESC, p.id DESC LIMIT #{limit}"
+            + "</script>")
+    List<Post> findHomePosts(@Param("targetUserId") Long targetUserId, @Param("me") Long me, @Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    @Update("UPDATE posts SET content = #{content}, visibility = #{visibility}, image_count = #{imageCount}, is_featured = #{isFeatured}, is_announcement = #{isAnnouncement}, is_edited = 1, update_time = NOW() WHERE id = #{id}")
+    int update(@Param("id") Long id, @Param("content") String content, @Param("visibility") Integer visibility, @Param("imageCount") Integer imageCount, @Param("isFeatured") Integer isFeatured, @Param("isAnnouncement") Integer isAnnouncement);
+
+    // 广场置顶：最新 1 条公告
+    @Select("SELECT * FROM posts WHERE is_announcement = 1 AND visibility = 3 ORDER BY create_time DESC, id DESC LIMIT 1")
+    Post findLatestAnnouncement();
+
+    // 精品视图：所有精品帖子
+    @Select("<script>"
+            + "SELECT * FROM posts WHERE is_featured = 1 AND visibility = 3"
+            + "<if test='cursorTime != null'> AND (create_time &lt; #{cursorTime} OR (create_time = #{cursorTime} AND id &lt; #{cursorId}))</if>"
+            + " ORDER BY create_time DESC, id DESC LIMIT #{limit}"
+            + "</script>")
+    List<Post> findFeatured(@Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
+
+    @Update("UPDATE posts SET is_featured = 0, update_time = NOW() WHERE id = #{id}")
+    int clearFeatured(Long id);
+
+    @Update("UPDATE posts SET is_announcement = 0, update_time = NOW() WHERE id = #{id}")
+    int clearAnnouncement(Long id);
+
+    @Delete("DELETE FROM posts WHERE id = #{id}")
+    int delete(Long id);
+
+    @Update("UPDATE posts SET like_count = like_count + #{delta} WHERE id = #{id}")
+    int incrLikeCount(@Param("id") Long id, @Param("delta") int delta);
+
+    @Update("UPDATE posts SET comment_count = comment_count + #{delta} WHERE id = #{id}")
+    int incrCommentCount(@Param("id") Long id, @Param("delta") int delta);
+
+    @Select("SELECT p.id, p.content, p.create_time, COALESCE(u.display_name, u.username) AS author FROM posts p LEFT JOIN users u ON p.user_id = u.id ORDER BY p.create_time DESC, p.id DESC")
+    List<AdminPostVO> findAllPosts();
+}

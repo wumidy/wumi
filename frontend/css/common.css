@@ -1,0 +1,19 @@
+/* wumi 前端公共变量（三页取并集 + 别名兼容） */
+:root{
+  --bg:#f4f5f7;
+  --side:#ffffff;
+  --side-2:#f7f8fa;
+  --card:#ffffff;
+  --line:#e6e8ec;
+  --text:#1f2329;
+  --t2:#646a73;
+  --t3:#9aa0a6;
+  --text-2:#646a73;   /* login 用，同值别名 */
+  --text-3:#9aa0a6;   /* login 用，同值别名 */
+  --primary:#5b7cfa;
+  --primary-weak:#eef2ff;
+  --danger:#e5484d;
+  --ok:#30a46c;
+  --warn:#f5a524;
+  --radius:14px;
+}

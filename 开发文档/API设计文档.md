@@ -1,0 +1,302 @@
+# wumi API 设计文档
+
+> 版本：v1.0 · 日期：2026-12-05 · 依据：`需求文档/` 全部 PRD + `开发文档/数据库设计.md`
+
+## 1. 约定
+
+- **基础路径**：`/api`
+- **统一响应**：`{code, message, data}`；`code` 1=成功、0=失败。
+- **鉴权**：除「注册」「登录」外，所有接口需在请求头携带 `Authorization: Bearer <token>`（JWT）。
+- **当前用户**：后端从 token 解析用户 ID 放入 ThreadLocal，**不信任前端传的 userId**；每个用户只能操作自己的数据。
+- **分页**：
+  - 列表接口：`pageNum`（默认 1）、`pageSize`（默认 20），返回 `{total, list}`。
+  - Feed 接口：游标分页，传 `cursor`（上次最后一条的 `(create_time, id)`）、`limit`，返回 `{next_cursor, list}`。
+- **可见性枚举**：0 仅自己 / 1 仅好友 / 2 仅圈子 / 3 广场。
+
+## 2. 接口总览
+
+| 模块 | 接口数 | 编号 |
+|------|--------|------|
+| 认证 | 3 | 1-3 |
+| 用户 | 3 | 4-6 |
+| 上传 | 2 | 7-8 |
+| 好友 | 6 | 9-14 |
+| 圈子 | 9 | 15-23 |
+| 动态 / Feed | 7 | 24-30 |
+| 互动 | 5 | 31-35 |
+| 通知 | 3 | 36-38 |
+| 表情包 | 3 | 39-41 |
+| AI 助手 | 2 | 42-43 |
+| 邀请码 | 1 | 44 |
+| 管理员 | 12 | 45-56 |
+
+## 3. 接口详细设计
+
+### 3.1 认证
+
+**1. POST /api/auth/register — 注册申请**
+- 说明：申请制注册，提交后进入「待审核」；验证题手动输入，答案三者任一（雾弥/雾弥东隅/雾弥雾）。
+- Body：`{ username, password, email, avatar?, quiz }`
+- 响应：`data = null`
+
+**2. POST /api/auth/login — 登录**
+- 说明：仅「已启用」账号可登录；失败 5 次锁 10 分钟；「记住我」7 天。
+- Body：`{ username, password, remember }`
+- 响应：`data = { token, user }`
+
+**3. POST /api/auth/logout — 退出登录**
+- 说明：清除会话（前端删 token）。
+- 响应：`data = null`
+
+### 3.2 用户
+
+**4. GET /api/user/me — 当前用户信息**
+- 响应：`data = { id, username, email, avatar, bio, isAdmin }`
+
+**5. PUT /api/user/profile — 编辑资料**
+- 说明：改头像、简介；用户名不可改。
+- Body：`{ avatar?, bio? }`
+- 响应：`data = null`
+
+**6. GET /api/user/{id} — 用户主页**
+- 说明：查看他人主页，动态按可见性过滤；含该用户的动态列表。
+- 响应：`data = { id, username, avatar, bio, isFriend }`
+
+### 3.3 上传
+
+**7. POST /api/upload/image — 上传图片**
+- 说明：OSS 后端中转；动态图 ≤15MB、jpg/jpeg/png/webp/gif。
+- Body：`multipart/form-data` 的 file
+- 响应：`data = { url, thumbUrl }`
+
+**8. POST /api/upload/avatar — 上传头像**
+- 说明：头像 ≤2MB、jpg/jpeg/png/webp；公开访问。
+- 响应：`data = { url }`
+
+### 3.4 好友
+
+**9. GET /api/friends — 好友列表**
+- 说明：好友 = 直接好友 ∪ 圈子成员（实时计算）。
+- 响应：`data = { total, list:[{id, username, avatar, source}] }`（source: 1 直接 / 2 圈子）
+
+**10. GET /api/users/search?keyword= — 搜索用户**
+- 说明：按用户名搜索（用于加好友、@提及）。
+- 响应：`data = { list:[{id, username, avatar}] }`
+
+**11. POST /api/friends/apply — 发送好友申请**
+- 说明：不可加自己、待处理时不可重复申请。
+- Body：`{ userId }`
+- 响应：`data = null`
+
+**12. GET /api/friends/applies — 收到的好友申请列表**
+- 响应：`data = { list:[{id, fromUser, status, createTime}] }`
+
+**13. POST /api/friends/applies/{id}/handle — 处理好友申请**
+- 说明：同意/拒绝/忽略。
+- Body：`{ action }`（action: agree/reject/ignore）
+- 响应：`data = null`
+
+**14. DELETE /api/friends/{id} — 删除好友**
+- 说明：双向解除直接好友；同圈子自动好友不在此操作范围。
+- 响应：`data = null`
+
+### 3.5 圈子
+
+**15. POST /api/circles — 创建圈子**
+- Body：`{ name, avatar? }`
+- 响应：`data = { id }`
+
+**16. GET /api/circles — 我的圈子列表**
+- 响应：`data = { list:[{id, name, avatar, memberCount}] }`
+
+**17. GET /api/circles/{id} — 圈子详情（含成员）**
+- 响应：`data = { id, name, avatar, ownerId, members:[{id, username, avatar, role}] }`
+
+**18. POST /api/circles/join — 加入圈子（邀请码）**
+- 说明：满 15 人不可加入；加入后自动与圈内成员互为好友。
+- Body：`{ code }`
+- 响应：`data = { circleId }`
+
+**19. POST /api/circles/{id}/leave — 退出圈子**
+- 说明：普通成员可退圈，圈主不能退（只能解散）。
+- 响应：`data = null`
+
+**20. DELETE /api/circles/{id}/members/{userId} — 移除成员**
+- 说明：仅圈主。
+- 响应：`data = null`
+
+**21. DELETE /api/circles/{id} — 解散圈子**
+- 说明：仅圈主；解散后好友关系与可见性实时重算。
+- 响应：`data = null`
+
+**22. POST /api/circles/{id}/invite — 生成邀请码**
+- 说明：仅圈主；永久有效、无需审批。
+- 响应：`data = { code, url }`
+
+**23. DELETE /api/circles/{id}/invite — 作废邀请码**
+- 说明：仅圈主；作废后该码不可加入。
+- 响应：`data = null`
+
+### 3.6 动态 / Feed
+
+**24. POST /api/posts — 发布动态**
+- 说明：富文本 + 图片 + 可见性；支持打卡类型、精品/公告标志、@提及、#引用。
+- Body：`{ content, visibility, type?, theme?, images:[{url, thumbUrl, positionInBody?}], videos:[{url}], circleIds?, mentions:[userId], quotes:[postId], featured?, announcement? }`
+- 说明：`circleIds` 仅 visibility=2 时传；`featured/announcement` 仅管理员可勾选，且要求 visibility=3。
+- 响应：`data = { id }`
+
+**25. PUT /api/posts/{id} — 编辑动态**
+- 说明：作者编辑正文/图片/可见性；精品/公告编辑时可见性锁广场；收窄可见性后无权者互动级联删除。
+- Body：同发布。
+- 响应：`data = null`
+
+**26. DELETE /api/posts/{id} — 删除动态**
+- 说明：作者删自己、管理员删任意；硬删除级联互动+图片+通知。
+- 响应：`data = null`
+
+**27. GET /api/posts/{id} — 动态详情**
+- 说明：含作者、完整内容、图片/视频、喜欢、回应列表；按可见性鉴权。
+- 响应：`data = { post, likes, comments }`
+
+**28. GET /api/feed — Feed 列表**
+- 说明：按视图聚合。Query：`type`（square/friends/circle/self/profile）、`circleId?`（type=circle 必填）、`cursor`、`limit`。
+- 说明：`self` = 自己的「仅自己」动态；`favs` 走独立接口 `GET /api/favorites`；`featured` 精品视图 T2.3 实现；`profile` 当前仅返回当前用户自己的动态（含「仅自己」），查看他人主页的 `userId` 参数 T2.5 扩展。
+- 响应：`data = { next_cursor, list:[post] }`
+
+**29. POST /api/posts/{id}/unfeature — 取消精品**
+- 说明：仅管理员；移除精品标志、图片保留、视频外链删除。
+- 响应：`data = null`
+
+**30. POST /api/posts/{id}/unannounce — 取消公告**
+- 说明：仅管理员；恢复普通广场动态、不再置顶。
+- 响应：`data = null`
+
+### 3.7 互动
+
+**31. POST /api/posts/{id}/like — 点赞 / 取消点赞**
+- 说明：幂等，再次点击取消；乐观更新。
+- 响应：`data = { liked }`
+
+**32. POST /api/posts/{id}/comments — 回应**
+- 说明：扁平评论 ≤500 字；敏感词过滤；可带表情包。
+- Body：`{ content, stickerId? }`
+- 响应：`data = { id }`
+
+**33. DELETE /api/comments/{id} — 删除回应**
+- 说明：作者删自己、管理员删任意；同步删除对应通知。
+- 响应：`data = null`
+
+**34. POST /api/posts/{id}/favorite — 收藏 / 取消收藏**
+- 说明：公告禁收藏。
+- 响应：`data = { favorited }`
+
+**35. GET /api/favorites — 收藏列表**
+- 说明：按收藏时间倒序，游标分页。
+- 响应：`data = { next_cursor, list:[post] }`
+
+### 3.8 通知
+
+**36. GET /api/notifications — 通知列表**
+- Query：`pageNum`、`pageSize`、`unreadOnly?`
+- 响应：`data = { total, list:[{id, type, actor, post, circle, content, isRead, createTime}] }`
+
+**37. PUT /api/notifications/read — 标记已读**
+- 说明：单条或全部。
+- Body：`{ id? }`（不传 id 则全部已读）
+- 响应：`data = null`
+
+**38. GET /api/notifications/unread-count — 未读数**
+- 响应：`data = { count }`
+
+### 3.9 表情包
+
+**39. POST /api/stickers — 上传表情包**
+- 说明：单个上传，GIF/PNG/WebP ≤2MB；审核前仅自己可用。
+- Body：`{ url, tag }`
+- 响应：`data = { id }`
+
+**40. GET /api/stickers — 表情包列表**
+- 说明：全站已通过的表情包，按使用次数（常用）排序。
+- 响应：`data = { list:[{id, url, tag, useCount}] }`
+
+**41. GET /api/stickers/mine — 我的表情包**
+- 说明：含待审核/已通过/已驳回。
+- 响应：`data = { list:[{id, url, tag, status, useCount}] }`
+
+### 3.10 AI 助手
+
+**42. POST /api/ai/chat — AI 聊天 / 解读**
+- 说明：单轮为主；后端校验只能分析「自己的」数据；可带帖子上下文（哈基弥解读）。
+- Body：`{ message, postId? }`
+- 响应：`data = { reply }`
+
+**43. POST /api/posts/{id}/summon-ai — 召唤 AI 评论**
+- 说明：手动召唤哈基弥评论；每用户每天限 3 次。
+- 响应：`data = null`
+
+### 3.11 邀请码
+
+**44. POST /api/invite — 生成注册邀请码**
+- 说明：引导朋友进入注册申请页。
+- 响应：`data = { code, url }`
+
+### 3.12 管理员后台
+
+**45. GET /api/admin/audits — 注册审核列表**
+- 响应：`data = { total, list:[{id, username, email, createTime}] }`
+
+**46. POST /api/admin/audits/{id}/approve — 通过注册**
+- 响应：`data = null`
+
+**47. POST /api/admin/audits/{id}/reject — 驳回注册**
+- 响应：`data = null`
+
+**48. GET /api/admin/users — 账号列表**
+- Query：`pageNum`、`pageSize`、`keyword?`、`status?`
+- 响应：`data = { total, list:[{id, username, email, status}] }`
+
+**49. PUT /api/admin/users/{id}/status — 启用 / 禁用账号**
+- Body：`{ status }`（1 启用 / 3 禁用）
+- 响应：`data = null`
+
+**50. POST /api/admin/users/{id}/reset-password — 重置密码**
+- Body：`{ newPassword }`
+- 响应：`data = null`
+
+**51. GET /api/admin/posts — 内容管理列表**
+- 说明：查询按类型/时间/作者/排序。
+- Query：`pageNum`、`pageSize`、`type?`、`keyword?`、`startTime?`、`endTime?`、`sort?`
+- 响应：`data = { total, list:[{id, type, content, author, createTime}] }`
+
+**52. DELETE /api/admin/posts/{id} — 删除动态（管理员）**
+- 响应：`data = null`
+
+**53. DELETE /api/admin/comments/{id} — 删除回应（管理员）**
+- 响应：`data = null`
+
+**54. GET /api/admin/stickers — 表情包审核列表**
+- Query：`pageNum`、`pageSize`、`status?`
+- 响应：`data = { total, list:[{id, url, uploader, tag, status, createTime}] }`
+
+**55. POST /api/admin/stickers/{id}/approve — 通过表情包**
+- 响应：`data = null`
+
+**56. POST /api/admin/stickers/{id}/reject — 驳回表情包**
+- 响应：`data = null`
+
+## 4. 遗漏检查（覆盖确认）
+
+- 注册/登录/退出 ✅（1-3）
+- 资料/主页/头像/简介 ✅（4-6、8）
+- 图片上传 ✅（7）
+- 好友（搜索/申请/处理/删除/列表）✅（9-14）
+- 圈子（创建/加入/退出/移除/解散/邀请码）✅（15-23）
+- 动态（发布/编辑/删除/详情/Feed/取消精品公告）✅（24-30）
+- 互动（点赞/回应/删除回应/收藏）✅（31-35）
+- 通知（列表/已读/未读）✅（36-38）
+- 表情包（上传/列表/我的）✅（39-41）
+- AI（聊天/召唤评论）✅（42-43）
+- 注册邀请码 ✅（44）
+- 管理员（审核/账号/内容/表情包）✅（45-56）
+
+> 说明：打卡、@提及、#引用、精品/公告均**不单设接口**，而是作为「发布动态」（24）的字段/参数（type、mentions、quotes、featured、announcement）一并提交，符合「复用优于新建」。
