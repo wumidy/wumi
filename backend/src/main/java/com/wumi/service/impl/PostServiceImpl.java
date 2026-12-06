@@ -15,6 +15,7 @@ import com.wumi.mapper.MentionMapper;
 import com.wumi.mapper.PostCircleMapper;
 import com.wumi.mapper.PostMapper;
 import com.wumi.mapper.PostMediaMapper;
+import com.wumi.mapper.QuoteMapper;
 import com.wumi.mapper.UserMapper;
 import com.wumi.service.NotificationService;
 import com.wumi.service.OssService;
@@ -25,6 +26,7 @@ import com.wumi.vo.PostDetailVO;
 import com.wumi.vo.PostImageVO;
 import com.wumi.vo.PostVO;
 import com.wumi.vo.PublishResultVO;
+import com.wumi.vo.QuotedPostVO;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.jsoup.Jsoup;
@@ -62,13 +64,14 @@ public class PostServiceImpl implements PostService {
     private final CircleMemberMapper circleMemberMapper;
     private final PostCircleMapper postCircleMapper;
     private final MentionMapper mentionMapper;
+    private final QuoteMapper quoteMapper;
     private final NotificationService notificationService;
 
     public PostServiceImpl(PostMapper postMapper, PostMediaMapper postMediaMapper, UserMapper userMapper,
                            OssService ossService, LikeMapper likeMapper, CommentMapper commentMapper,
                            FriendshipMapper friendshipMapper, CircleMemberMapper circleMemberMapper,
                            PostCircleMapper postCircleMapper, MentionMapper mentionMapper,
-                           NotificationService notificationService) {
+                           QuoteMapper quoteMapper, NotificationService notificationService) {
         this.postMapper = postMapper;
         this.postMediaMapper = postMediaMapper;
         this.userMapper = userMapper;
@@ -79,6 +82,7 @@ public class PostServiceImpl implements PostService {
         this.circleMemberMapper = circleMemberMapper;
         this.postCircleMapper = postCircleMapper;
         this.mentionMapper = mentionMapper;
+        this.quoteMapper = quoteMapper;
         this.notificationService = notificationService;
     }
 
@@ -131,6 +135,7 @@ public class PostServiceImpl implements PostService {
         saveMedia(post.getId(), images);
         saveCircles(post.getId(), circleIds);
         processMentions(post, userId, req.getMentions());
+        processQuotes(post, userId, req.getQuotes());
         PublishResultVO vo = new PublishResultVO();
         vo.setId(post.getId());
         if (type == 1) {
@@ -188,6 +193,73 @@ public class PostServiceImpl implements PostService {
                 notificationService.notifyMentionDenied(post.getId(), userId, mentionedId);
             }
         }
+    }
+
+    // 处理 # 引用：去重、校验发帖人有权看原帖、写表
+    private void processQuotes(Post post, Long userId, List<Long> quotes) {
+        if (quotes == null || quotes.isEmpty()) {
+            return;
+        }
+        Set<Long> unique = new LinkedHashSet<>();
+        for (Long q : quotes) {
+            if (q != null) {
+                unique.add(q);
+            }
+        }
+        for (Long quotedId : unique) {
+            Post quoted = postMapper.findById(quotedId);
+            if (quoted == null) {
+                throw new BusinessException("被引用的帖子不存在");
+            }
+            if (!canView(quoted, userId)) {
+                throw new BusinessException("无权引用该帖子");
+            }
+            quoteMapper.insert(post.getId(), quotedId);
+        }
+    }
+
+    // 组装引用卡片：实时鉴权（查看者无权看原帖则只提示「无权查看」，连摘要都不泄露）
+    private List<QuotedPostVO> buildQuoteCards(Long postId) {
+        Long viewer = UserContext.getRequired();
+        List<Long> quotedIds = quoteMapper.findQuotedPostIds(postId);
+        List<QuotedPostVO> cards = new ArrayList<>();
+        for (Long quotedId : quotedIds) {
+            QuotedPostVO card = new QuotedPostVO();
+            card.setId(quotedId);
+            Post quoted = postMapper.findById(quotedId);
+            if (quoted == null) {
+                card.setStatus(2);
+            } else if (!canView(quoted, viewer)) {
+                card.setStatus(1);
+            } else {
+                card.setStatus(0);
+                User author = userMapper.findById(quoted.getUserId());
+                card.setUsername(author == null ? "" : (author.getDisplayName() != null && !author.getDisplayName().isEmpty() ? author.getDisplayName() : author.getUsername()));
+                card.setAvatar(author == null ? null : signAvatar(author.getAvatar()));
+                card.setExcerpt(excerpt(quoted.getContent()));
+                card.setThumbUrl(firstThumb(quotedId));
+            }
+            cards.add(card);
+        }
+        return cards;
+    }
+
+    private String excerpt(String html) {
+        if (html == null) {
+            return "";
+        }
+        String text = Jsoup.parse(html).text();
+        return text.length() > 80 ? text.substring(0, 80) + "…" : text;
+    }
+
+    private String firstThumb(Long postId) {
+        List<PostMedia> media = postMediaMapper.findByPostId(postId);
+        for (PostMedia m : media) {
+            if (m.getType() != null && m.getType() == 0 && m.getThumbUrl() != null) {
+                return ossService.signUrl(m.getThumbUrl());
+            }
+        }
+        return null;
     }
 
     @Override
@@ -490,6 +562,7 @@ public class PostServiceImpl implements PostService {
         vo.setStreakDays(post.getStreakDays());
         vo.setCheckinStatus(post.getCheckinStatus());
         vo.setMentions(mentionMapper.findByPostId(post.getId()));
+        vo.setQuotes(buildQuoteCards(post.getId()));
         if (post.getVisibility() != null && post.getVisibility() == 2) {
             vo.setCircleIds(postCircleMapper.findCircleIds(post.getId()));
             vo.setCircleNames(postCircleMapper.findCircleNames(post.getId()));

@@ -26,4 +26,6 @@ public class PostRequest {
     private List<PostImageRequest> images;
 
     private List<Long> mentions;   // @提及的用户ID列表
+
+    private List<Long> quotes;     // #引用的帖子ID列表
 }

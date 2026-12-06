@@ -145,6 +145,7 @@
 - Body：`{ content, visibility, type?, theme?, finish?, images:[{url, thumbUrl, positionInBody?}], videos:[{url}], circleIds?, mentions:[userId], quotes:[postId], featured?, announcement? }`
 - 说明：`circleIds` 仅 visibility=2 时传；`featured/announcement` 仅管理员可勾选，且要求 visibility=3。
 - @提及：`mentions` 传被 @ 用户 ID（禁止 @ 自己、仅限好友，非好友报错）；@ 不赋予查看权限——被 @ 用户有权查看则发 `mention` 通知，无权则双方各发 `mention_denied` 通知。
+- #引用：`quotes` 传被引用帖子 ID；发帖人需有权看原帖（否则报错）；查看者无权看原帖时引用卡片只显示「无权查看」，连摘要都不泄露（可见性交集实时鉴权）。
 - 打卡：`type=1` 时 `theme` 必填（≤50 字，前端下拉「学习/早起/健身」+ 可选自定义后缀）；`finish=true` 表示完结打卡（`checkin_status=1`）。后端计算 `streak_days`（昨天同主题打过 → +1，否则重置 1），并写入 `checkin_date`；同一用户+同主题+同自然日只允许一次（数据库唯一索引 `uk_checkin` 兜底，重复返回「今天已打卡过」）。
 - 响应：`data = { id, streakDays? }`（打卡贴返回 streakDays 供前端提示「已坚持 N 天」）。
 

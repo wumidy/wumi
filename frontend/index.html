@@ -122,6 +122,13 @@
   .chip.finished{background:#ecfdf3;color:var(--ok);}
   .mention{color:var(--primary);cursor:pointer;font-weight:500;}
   .mention:hover{text-decoration:underline;}
+  .quote-list{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+  .quote-card{display:flex;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--side-2);cursor:pointer;font-size:13px;}
+  .quote-card.muted{color:var(--t3);cursor:default;}
+  .quote-card .q-body{flex:1;min-width:0;}
+  .quote-card .q-author{font-weight:600;font-size:12.5px;margin-bottom:2px;}
+  .quote-card .q-excerpt{color:var(--t2);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .quote-card .q-thumb{width:44px;height:44px;border-radius:8px;background-size:cover;background-position:center;flex:none;}
   .post .p-body{font-size:14px;line-height:1.8;margin:12px 0;}
   .p-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;}
   .p-imgs .ph{height:150px;border-radius:12px;background:linear-gradient(135deg,#e9edf5,#dde4ef);}
@@ -440,6 +447,11 @@
         <span id="mentionBadge" style="font-size:12px;color:var(--t3)"></span>
         <div id="mentionPicker" style="display:none;position:absolute;top:36px;left:0;width:220px;max-height:200px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.08);z-index:20"></div>
       </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:6px;position:relative">
+        <button class="btn ghost sm" type="button" onclick="toggleQuotePicker()"># 引用帖子</button>
+        <span id="quoteBadge" style="font-size:12px;color:var(--t3)"></span>
+        <div id="quotePicker" style="display:none;position:absolute;top:36px;left:0;width:280px;max-height:200px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.08);z-index:20"></div>
+      </div>
       <div class="hint" id="imgHint" style="font-size:12px;color:var(--t3);margin-top:8px">普通动态最多 9 张；图片可插入正文任意位置；jpg/jpeg/png/webp/gif，单张 ≤15MB；每分钟最多 10 张、总容量 2GB</div>
       <div style="margin-top:12px">
         <div id="compImgs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div>
@@ -607,6 +619,7 @@
     </div>
     <div id="dText" style="margin:12px 0;font-size:14px;line-height:1.8;"></div>
     <div id="dImgs" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;"></div>
+    <div id="dQuotes"></div>
     <div id="dLikes" style="font-size:12.5px;color:var(--t2);margin-bottom:10px;"></div>
     <div style="border-top:1px solid var(--line);padding-top:12px;">
       <div style="margin-bottom:10px;font-size:13px;color:var(--t2)">回应（<span id="dReplyCount">0</span>）</div>
@@ -653,6 +666,7 @@
   let myFriends = []; // 我的好友（loadFriends 缓存，@ 提及候选）
   let mentionIds = []; // 当前帖子已 @ 的用户 ID
   let commentMentionIds = []; // 当前评论已 @ 的用户 ID
+  let quotedPostIds = []; // 当前帖子已引用的帖子 ID
   // 当前登录用户：原型默认雾弥（管理员）；普通用户登录时 isAdmin 应为 false，后台入口不可见/不可跳转
   let currentUser={name:'', isAdmin:false};
   function switchView(v){
@@ -899,6 +913,8 @@
   function openComposer(defVis){
     mentionIds = [];
     updateMentionBadge();
+    quotedPostIds = [];
+    updateQuoteBadge();
     openModal('maskComposer');
     pickVis(defVis);
     renderCirclePick(defVis==='circle' ? currentCircleId : null);
@@ -973,7 +989,19 @@
     const f = (myFriends || []).find(x => x.id === id);
     const username = f ? f.username : '';
     mentionIds.push(id);
-    if(wangEditor && username) wangEditor.insertText('@'+username+' ');
+    if(wangEditor && username){
+      const mentionText = '@'+username+' ';
+      try {
+        wangEditor.restoreSelection();
+        wangEditor.insertText(mentionText);
+      } catch(e) {
+        // ignore
+      }
+      // 插入后验证：若正文里没有 @username（选区丢失导致静默失败），追加到末尾
+      if(!(wangEditor.getText() || '').includes('@'+username)){
+        wangEditor.setHtml((wangEditor.getHtml() || '') + '<p>'+escapeHtml(mentionText)+'</p>');
+      }
+    }
     document.getElementById('mentionPicker').style.display = 'none';
     updateMentionBadge();
   }
@@ -1011,6 +1039,36 @@
   function updateCommentMentionBadge(){
     const badge = document.getElementById('commentMentionBadge');
     badge.textContent = commentMentionIds.length ? ('已 @ ' + commentMentionIds.length + ' 人') : '';
+  }
+  // ===== # 引用帖子 =====
+  function toggleQuotePicker(){
+    const picker = document.getElementById('quotePicker');
+    if(picker.style.display === 'none'){
+      renderQuotePicker();
+      picker.style.display = 'block';
+    }else{
+      picker.style.display = 'none';
+    }
+  }
+  function renderQuotePicker(){
+    const picker = document.getElementById('quotePicker');
+    const posts = Object.values(feedPosts || {}).filter(p => p.id && !quotedPostIds.includes(p.id));
+    picker.innerHTML = posts.length
+      ? posts.slice(0, 20).map(p => {
+          const text = (p.content || '').replace(/<[^>]*>/g, '').substring(0, 40);
+          return '<div class="d-item" onclick="pickQuote('+p.id+')"><div class="av" style="background:#5b7cfa">'+(p.username?p.username[0]:'?')+'</div><div><div class="d-name">'+escapeHtml(p.username)+'</div><div class="d-meta">'+escapeHtml(text)+'</div></div></div>';
+        }).join('')
+      : '<div style="color:var(--t3);font-size:12.5px;padding:10px">暂无可引用的帖子（先浏览列表加载）</div>';
+  }
+  function pickQuote(id){
+    if(quotedPostIds.includes(id)) return;
+    quotedPostIds.push(id);
+    document.getElementById('quotePicker').style.display = 'none';
+    updateQuoteBadge();
+  }
+  function updateQuoteBadge(){
+    const badge = document.getElementById('quoteBadge');
+    badge.textContent = quotedPostIds.length ? ('已引用 ' + quotedPostIds.length + ' 帖') : '';
   }
   // ===== 打卡日历 =====
   let checkinYear = new Date().getFullYear();
@@ -1134,6 +1192,7 @@
     if(isCheckin && document.getElementById('chkFinish').checked){ body.finish = true; }
     if(circleIds.length) body.circleIds = circleIds;
     if(mentionIds.length) body.mentions = mentionIds;
+    if(quotedPostIds.length) body.quotes = quotedPostIds;
     if(featured) body.featured = true;
     if(announcement) body.announcement = true;
     try{
@@ -1152,6 +1211,8 @@
       document.getElementById('chkFinish').checked = false;
       mentionIds = [];
       updateMentionBadge();
+      quotedPostIds = [];
+      updateQuoteBadge();
       loadFeed(true);
     }catch(e){ alert(e.message); }
   }
@@ -1172,6 +1233,16 @@
       html = html.replace(re, '<a class="mention" onclick="event.stopPropagation();goProfile('+m.userId+')">@'+escapeHtml(m.username)+'</a>');
     });
     return html;
+  }
+  // 渲染引用卡片（无权/已删除只提示，连摘要都不泄露）
+  function renderQuoteCards(quotes){
+    if(!quotes || !quotes.length) return '';
+    return '<div class="quote-list">'+quotes.map(q=>{
+      if(q.status === 2) return '<div class="quote-card muted">原帖已删除</div>';
+      if(q.status === 1) return '<div class="quote-card muted">🔒 无权查看原帖</div>';
+      const thumb = q.thumbUrl ? '<div class="q-thumb" style="background-image:url(\''+q.thumbUrl+'\')"></div>' : '';
+      return '<div class="quote-card" onclick="event.stopPropagation();openDetail('+q.id+')"><div class="q-body"><div class="q-author">'+escapeHtml(q.username)+'</div><div class="q-excerpt">'+escapeHtml(q.excerpt)+'</div></div>'+thumb+'</div>';
+    }).join('')+'</div>';
   }
   function fmtTime(t){ return t ? String(t).replace('T',' ').substring(5,16) : ''; }
   function visTag(p){
@@ -1224,6 +1295,7 @@
       + '<div class="p-tags">'+postTags(p)+'</div></div>'
       + (p.content?'<div class="p-body rich-body" onclick="openDetail('+p.id+')">'+renderContentWithMentions(p.content, p.mentions)+'</div>':'')
       + imgsHtml
+      + renderQuoteCards(p.quotes)
       + '<div class="p-actions">'+actions+'</div>'
       + '</article>';
   }
@@ -1449,6 +1521,8 @@
     editPostId = id;
     mentionIds = [];
     updateMentionBadge();
+    quotedPostIds = [];
+    updateQuoteBadge();
     openModal('maskComposer');  // 先显示弹层，避免编辑器隐藏状态下 setHtml 报错
     if(wangEditor) wangEditor.setHtml(p.content || '<p><br></p>');
     pendingImgs = (p.images || []).map(img => ({key: img.key, url: img.url}));
@@ -1569,6 +1643,7 @@
         imgs.style.display = 'none';
         imgs.innerHTML = '';
       }
+      document.getElementById('dQuotes').innerHTML = renderQuoteCards(p.quotes);
       const likeNames = data.likeNames || [];
       let likeText = '';
       if(likeNames.length){
