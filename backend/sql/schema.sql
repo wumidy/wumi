@@ -135,10 +135,11 @@ CREATE TABLE post_circles (
 CREATE TABLE mentions (
     id          BIGINT   NOT NULL AUTO_INCREMENT COMMENT 'ID',
     post_id     BIGINT   NOT NULL COMMENT '动态ID',
+    comment_id  BIGINT   DEFAULT NULL COMMENT '评论ID(评论@时写入,帖子@为NULL)',
     user_id     BIGINT   NOT NULL COMMENT '被提及用户ID',
     create_time DATETIME NOT NULL COMMENT '创建时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_post_user (post_id, user_id)
+    UNIQUE KEY uk_post_comment_user (post_id, comment_id, user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='@提及关联';
 
 -- 11. #引用关联

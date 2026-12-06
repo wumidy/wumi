@@ -33,7 +33,7 @@ public class InteractionController {
 
     @PostMapping("/posts/{id}/comments")
     public Result<Long> comment(@PathVariable Long id, @Valid @RequestBody CommentRequest req) {
-        return Result.ok(interactionService.comment(id, req.getContent()));
+        return Result.ok(interactionService.comment(id, req.getContent(), req.getMentions()));
     }
 
     @DeleteMapping("/comments/{id}")

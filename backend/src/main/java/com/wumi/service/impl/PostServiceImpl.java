@@ -11,10 +11,12 @@ import com.wumi.mapper.CircleMemberMapper;
 import com.wumi.mapper.CommentMapper;
 import com.wumi.mapper.FriendshipMapper;
 import com.wumi.mapper.LikeMapper;
+import com.wumi.mapper.MentionMapper;
 import com.wumi.mapper.PostCircleMapper;
 import com.wumi.mapper.PostMapper;
 import com.wumi.mapper.PostMediaMapper;
 import com.wumi.mapper.UserMapper;
+import com.wumi.service.NotificationService;
 import com.wumi.service.OssService;
 import com.wumi.service.PostService;
 import com.wumi.vo.CommentVO;
@@ -33,7 +35,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class PostServiceImpl implements PostService {
@@ -57,11 +61,14 @@ public class PostServiceImpl implements PostService {
     private final FriendshipMapper friendshipMapper;
     private final CircleMemberMapper circleMemberMapper;
     private final PostCircleMapper postCircleMapper;
+    private final MentionMapper mentionMapper;
+    private final NotificationService notificationService;
 
     public PostServiceImpl(PostMapper postMapper, PostMediaMapper postMediaMapper, UserMapper userMapper,
                            OssService ossService, LikeMapper likeMapper, CommentMapper commentMapper,
                            FriendshipMapper friendshipMapper, CircleMemberMapper circleMemberMapper,
-                           PostCircleMapper postCircleMapper) {
+                           PostCircleMapper postCircleMapper, MentionMapper mentionMapper,
+                           NotificationService notificationService) {
         this.postMapper = postMapper;
         this.postMediaMapper = postMediaMapper;
         this.userMapper = userMapper;
@@ -71,6 +78,8 @@ public class PostServiceImpl implements PostService {
         this.friendshipMapper = friendshipMapper;
         this.circleMemberMapper = circleMemberMapper;
         this.postCircleMapper = postCircleMapper;
+        this.mentionMapper = mentionMapper;
+        this.notificationService = notificationService;
     }
 
     @Override
@@ -121,6 +130,7 @@ public class PostServiceImpl implements PostService {
         postMapper.insert(post);
         saveMedia(post.getId(), images);
         saveCircles(post.getId(), circleIds);
+        processMentions(post, userId, req.getMentions());
         PublishResultVO vo = new PublishResultVO();
         vo.setId(post.getId());
         if (type == 1) {
@@ -145,6 +155,39 @@ public class PostServiceImpl implements PostService {
         post.setStreakDays(streakDays);
         post.setCheckinDate(today);
         return streakDays;
+    }
+
+    // 处理 @ 提及：去重、禁止 @ 自己、仅好友、写表、按可见性发通知
+    private void processMentions(Post post, Long userId, List<Long> mentions) {
+        if (mentions == null || mentions.isEmpty()) {
+            return;
+        }
+        Set<Long> unique = new LinkedHashSet<>();
+        for (Long m : mentions) {
+            if (m != null) {
+                unique.add(m);
+            }
+        }
+        if (unique.contains(userId)) {
+            throw new BusinessException("不能 @ 自己");
+        }
+        for (Long mentionedId : unique) {
+            User mentioned = userMapper.findById(mentionedId);
+            if (mentioned == null) {
+                throw new BusinessException("被提及的用户不存在");
+            }
+            boolean isFriend = friendshipMapper.isDirectFriend(userId, mentionedId) > 0
+                    || circleMemberMapper.hasCommonCircle(userId, mentionedId) > 0;
+            if (!isFriend) {
+                throw new BusinessException("只能 @ 好友");
+            }
+            mentionMapper.insert(post.getId(), null, mentionedId);
+            if (canView(post, mentionedId)) {
+                notificationService.notifyMention(post.getId(), userId, mentionedId);
+            } else {
+                notificationService.notifyMentionDenied(post.getId(), userId, mentionedId);
+            }
+        }
     }
 
     @Override
@@ -333,6 +376,7 @@ public class PostServiceImpl implements PostService {
             } else {
                 c.setAvatar(signAvatar(c.getAvatar()));
             }
+            c.setMentions(mentionMapper.findByCommentId(c.getId()));
         }
         vo.setComments(comments);
         return vo;
@@ -378,6 +422,12 @@ public class PostServiceImpl implements PostService {
     @Override
     public boolean canView(Long postId) {
         Long userId = UserContext.getRequired();
+        Post post = postMapper.findById(postId);
+        return post != null && canView(post, userId);
+    }
+
+    @Override
+    public boolean canView(Long postId, Long userId) {
         Post post = postMapper.findById(postId);
         return post != null && canView(post, userId);
     }
@@ -439,6 +489,7 @@ public class PostServiceImpl implements PostService {
         vo.setTheme(post.getTheme());
         vo.setStreakDays(post.getStreakDays());
         vo.setCheckinStatus(post.getCheckinStatus());
+        vo.setMentions(mentionMapper.findByPostId(post.getId()));
         if (post.getVisibility() != null && post.getVisibility() == 2) {
             vo.setCircleIds(postCircleMapper.findCircleIds(post.getId()));
             vo.setCircleNames(postCircleMapper.findCircleNames(post.getId()));

@@ -22,6 +22,8 @@ public interface PostService {
 
     boolean canView(Long postId);
 
+    boolean canView(Long postId, Long userId);
+
     PostVO getPostVO(Long postId);
 
     void unfeature(Long postId);

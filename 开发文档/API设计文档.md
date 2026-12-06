@@ -144,6 +144,7 @@
 - 说明：富文本 + 图片 + 可见性；支持打卡类型、精品/公告标志、@提及、#引用。
 - Body：`{ content, visibility, type?, theme?, finish?, images:[{url, thumbUrl, positionInBody?}], videos:[{url}], circleIds?, mentions:[userId], quotes:[postId], featured?, announcement? }`
 - 说明：`circleIds` 仅 visibility=2 时传；`featured/announcement` 仅管理员可勾选，且要求 visibility=3。
+- @提及：`mentions` 传被 @ 用户 ID（禁止 @ 自己、仅限好友，非好友报错）；@ 不赋予查看权限——被 @ 用户有权查看则发 `mention` 通知，无权则双方各发 `mention_denied` 通知。
 - 打卡：`type=1` 时 `theme` 必填（≤50 字，前端下拉「学习/早起/健身」+ 可选自定义后缀）；`finish=true` 表示完结打卡（`checkin_status=1`）。后端计算 `streak_days`（昨天同主题打过 → +1，否则重置 1），并写入 `checkin_date`；同一用户+同主题+同自然日只允许一次（数据库唯一索引 `uk_checkin` 兜底，重复返回「今天已打卡过」）。
 - 响应：`data = { id, streakDays? }`（打卡贴返回 streakDays 供前端提示「已坚持 N 天」）。
 
@@ -180,8 +181,9 @@
 - 响应：`data = { liked }`
 
 **32. POST /api/posts/{id}/comments — 回应**
-- 说明：扁平评论 ≤500 字；敏感词过滤；可带表情包。
-- Body：`{ content, stickerId? }`
+- 说明：扁平评论 ≤500 字；敏感词过滤；可带表情包；支持 @ 提及。
+- Body：`{ content, stickerId?, mentions? }`
+- 说明：`mentions` 规则同发布动态（禁止 @ 自己、仅限好友、无权则双方 `mention_denied` 提示）。
 - 响应：`data = { id }`
 
 **33. DELETE /api/comments/{id} — 删除回应**

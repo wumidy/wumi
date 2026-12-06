@@ -133,6 +133,54 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
+    @Transactional
+    public void notifyMention(Long postId, Long actorId, Long mentionedUserId) {
+        Notification notif = new Notification();
+        notif.setUserId(mentionedUserId);
+        notif.setType("mention");
+        notif.setActorId(actorId);
+        notif.setPostId(postId);
+        notif.setContent(username(actorId) + " 在动态中提到了你");
+        notif.setIsRead(0);
+        notificationMapper.insert(notif);
+    }
+
+    @Override
+    @Transactional
+    public void notifyCommentMention(Long postId, Long actorId, Long mentionedUserId) {
+        Notification notif = new Notification();
+        notif.setUserId(mentionedUserId);
+        notif.setType("mention");
+        notif.setActorId(actorId);
+        notif.setPostId(postId);
+        notif.setContent(username(actorId) + " 在回应中提到了你");
+        notif.setIsRead(0);
+        notificationMapper.insert(notif);
+    }
+
+    @Override
+    @Transactional
+    public void notifyMentionDenied(Long postId, Long actorId, Long mentionedUserId) {
+        Notification toMentioned = new Notification();
+        toMentioned.setUserId(mentionedUserId);
+        toMentioned.setType("mention_denied");
+        toMentioned.setActorId(actorId);
+        toMentioned.setPostId(postId);
+        toMentioned.setContent(username(actorId) + " 提到你的动态，但你无权查看");
+        toMentioned.setIsRead(0);
+        notificationMapper.insert(toMentioned);
+
+        Notification toActor = new Notification();
+        toActor.setUserId(actorId);
+        toActor.setType("mention_denied");
+        toActor.setActorId(mentionedUserId);
+        toActor.setPostId(postId);
+        toActor.setContent("你提及的 " + username(mentionedUserId) + " 无权查看该动态");
+        toActor.setIsRead(0);
+        notificationMapper.insert(toActor);
+    }
+
+    @Override
     public void markFriendRequestRead(Long userId, Long actorId) {
         notificationMapper.markFriendRequestRead(userId, actorId);
     }

@@ -5,10 +5,15 @@ import com.wumi.common.UserContext;
 import com.wumi.entity.Comment;
 import com.wumi.entity.Favorite;
 import com.wumi.entity.Post;
+import com.wumi.entity.User;
+import com.wumi.mapper.CircleMemberMapper;
 import com.wumi.mapper.CommentMapper;
 import com.wumi.mapper.FavoriteMapper;
+import com.wumi.mapper.FriendshipMapper;
 import com.wumi.mapper.LikeMapper;
+import com.wumi.mapper.MentionMapper;
 import com.wumi.mapper.PostMapper;
+import com.wumi.mapper.UserMapper;
 import com.wumi.service.InteractionService;
 import com.wumi.service.NotificationService;
 import com.wumi.service.PostService;
@@ -18,8 +23,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class InteractionServiceImpl implements InteractionService {
@@ -32,15 +39,25 @@ public class InteractionServiceImpl implements InteractionService {
     private final PostMapper postMapper;
     private final PostService postService;
     private final NotificationService notificationService;
+    private final MentionMapper mentionMapper;
+    private final FriendshipMapper friendshipMapper;
+    private final CircleMemberMapper circleMemberMapper;
+    private final UserMapper userMapper;
 
     public InteractionServiceImpl(LikeMapper likeMapper, CommentMapper commentMapper, FavoriteMapper favoriteMapper,
-                                  PostMapper postMapper, PostService postService, NotificationService notificationService) {
+                                  PostMapper postMapper, PostService postService, NotificationService notificationService,
+                                  MentionMapper mentionMapper, FriendshipMapper friendshipMapper,
+                                  CircleMemberMapper circleMemberMapper, UserMapper userMapper) {
         this.likeMapper = likeMapper;
         this.commentMapper = commentMapper;
         this.favoriteMapper = favoriteMapper;
         this.postMapper = postMapper;
         this.postService = postService;
         this.notificationService = notificationService;
+        this.mentionMapper = mentionMapper;
+        this.friendshipMapper = friendshipMapper;
+        this.circleMemberMapper = circleMemberMapper;
+        this.userMapper = userMapper;
     }
 
     @Override
@@ -62,9 +79,9 @@ public class InteractionServiceImpl implements InteractionService {
 
     @Override
     @Transactional
-    public Long comment(Long postId, String content) {
+    public Long comment(Long postId, String content, List<Long> mentions) {
         Long userId = UserContext.getRequired();
-        checkPost(postId);
+        Post post = checkPost(postId);
         String c = content == null ? null : content.trim();
         if (c == null || c.isEmpty()) {
             throw new BusinessException("回应内容不能为空");
@@ -80,7 +97,41 @@ public class InteractionServiceImpl implements InteractionService {
         commentMapper.insert(comment);
         postMapper.incrCommentCount(postId, 1);
         notificationService.notifyComment(postId, userId, c);
+        processCommentMentions(post, comment.getId(), userId, mentions);
         return comment.getId();
+    }
+
+    // 处理评论里的 @ 提及（复用帖子 @ 的校验与通知逻辑）
+    private void processCommentMentions(Post post, Long commentId, Long userId, List<Long> mentions) {
+        if (mentions == null || mentions.isEmpty()) {
+            return;
+        }
+        Set<Long> unique = new LinkedHashSet<>();
+        for (Long m : mentions) {
+            if (m != null) {
+                unique.add(m);
+            }
+        }
+        if (unique.contains(userId)) {
+            throw new BusinessException("不能 @ 自己");
+        }
+        for (Long mentionedId : unique) {
+            User mentioned = userMapper.findById(mentionedId);
+            if (mentioned == null) {
+                throw new BusinessException("被提及的用户不存在");
+            }
+            boolean isFriend = friendshipMapper.isDirectFriend(userId, mentionedId) > 0
+                    || circleMemberMapper.hasCommonCircle(userId, mentionedId) > 0;
+            if (!isFriend) {
+                throw new BusinessException("只能 @ 好友");
+            }
+            mentionMapper.insert(post.getId(), commentId, mentionedId);
+            if (postService.canView(post.getId(), mentionedId)) {
+                notificationService.notifyCommentMention(post.getId(), userId, mentionedId);
+            } else {
+                notificationService.notifyMentionDenied(post.getId(), userId, mentionedId);
+            }
+        }
     }
 
     @Override

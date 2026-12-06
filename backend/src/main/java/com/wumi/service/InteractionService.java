@@ -2,6 +2,7 @@ package com.wumi.service;
 
 import com.wumi.vo.FeedVO;
 
+import java.util.List;
 import java.util.Map;
 
 public interface InteractionService {
@@ -10,7 +11,7 @@ public interface InteractionService {
     Map<String, Object> toggleLike(Long postId);
 
     /** 回应，返回 commentId */
-    Long comment(Long postId, String content);
+    Long comment(Long postId, String content, List<Long> mentions);
 
     /** 删除回应（作者本人） */
     void deleteComment(Long commentId);

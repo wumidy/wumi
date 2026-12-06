@@ -23,6 +23,7 @@ public class PostVO {
     private String theme;           // 打卡主题
     private Integer streakDays;     // 打卡连续天数
     private Integer checkinStatus;  // 打卡状态 0进行中/1已完结
+    private List<MentionVO> mentions; // @提及的用户（前端高亮跳转用）
     private List<Long> circleIds;     // 仅圈子动态所属圈子 id（编辑预选）
     private List<String> circleNames; // 仅圈子动态所属圈子名（卡片标识）
     private List<PostImageVO> images;

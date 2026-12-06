@@ -18,5 +18,11 @@ public interface NotificationService {
 
     void notifyCheckinReminder(Long userId);
 
+    void notifyMention(Long postId, Long actorId, Long mentionedUserId);
+
+    void notifyCommentMention(Long postId, Long actorId, Long mentionedUserId);
+
+    void notifyMentionDenied(Long postId, Long actorId, Long mentionedUserId);
+
     void markFriendRequestRead(Long userId, Long actorId);
 }

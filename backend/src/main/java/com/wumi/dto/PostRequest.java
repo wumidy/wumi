@@ -24,4 +24,6 @@ public class PostRequest {
     private Boolean announcement; // 公告标志（仅管理员）
 
     private List<PostImageRequest> images;
+
+    private List<Long> mentions;   // @提及的用户ID列表
 }

@@ -120,6 +120,8 @@
   .chip.featured{background:#fff1f3;color:var(--danger);}
   .chip.checkin{background:#fff3e0;color:#e65100;}
   .chip.finished{background:#ecfdf3;color:var(--ok);}
+  .mention{color:var(--primary);cursor:pointer;font-weight:500;}
+  .mention:hover{text-decoration:underline;}
   .post .p-body{font-size:14px;line-height:1.8;margin:12px 0;}
   .p-imgs{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px;}
   .p-imgs .ph{height:150px;border-radius:12px;background:linear-gradient(135deg,#e9edf5,#dde4ef);}
@@ -433,6 +435,11 @@
     <div class="m-body">
       <div id="wangToolbar" style="border:1px solid var(--line);border-radius:10px 10px 0 0;"></div>
       <div id="wangEditor" style="height:240px;border:1px solid var(--line);border-top:none;border-radius:0 0 10px 10px;"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:8px;position:relative">
+        <button class="btn ghost sm" type="button" onclick="toggleMentionPicker()">@ 提及好友</button>
+        <span id="mentionBadge" style="font-size:12px;color:var(--t3)"></span>
+        <div id="mentionPicker" style="display:none;position:absolute;top:36px;left:0;width:220px;max-height:200px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.08);z-index:20"></div>
+      </div>
       <div class="hint" id="imgHint" style="font-size:12px;color:var(--t3);margin-top:8px">普通动态最多 9 张；图片可插入正文任意位置；jpg/jpeg/png/webp/gif，单张 ≤15MB；每分钟最多 10 张、总容量 2GB</div>
       <div style="margin-top:12px">
         <div id="compImgs" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px"></div>
@@ -605,7 +612,15 @@
       <div style="margin-bottom:10px;font-size:13px;color:var(--t2)">回应（<span id="dReplyCount">0</span>）</div>
       <div id="dReplies"></div>
     </div>
-    <div class="comment-input" style="margin-top:14px"><button class="btn ghost" style="flex:none" onclick="alert('表情包：在回应中发送表情包，后端实现')">😊</button><input type="text" id="commentInput" maxlength="500" placeholder="写下你的回应…（扁平评论，≤500 字）"><button class="btn" onclick="sendComment()">发送</button></div>
+    <div style="position:relative;margin-top:14px">
+      <div class="comment-input" style="margin-top:0">
+        <button class="btn ghost" style="flex:none" onclick="toggleCommentMentionPicker()">@ 好友</button>
+        <input type="text" id="commentInput" maxlength="500" placeholder="写下你的回应…（扁平评论，≤500 字）">
+        <button class="btn" onclick="sendComment()">发送</button>
+      </div>
+      <span id="commentMentionBadge" style="font-size:11px;color:var(--t3);display:block;margin-top:4px"></span>
+      <div id="commentMentionPicker" style="display:none;position:absolute;bottom:56px;left:0;width:220px;max-height:180px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.08);z-index:30"></div>
+    </div>
   </div>
 </aside>
 
@@ -635,6 +650,9 @@
   const titles={square:'广场',friends:'好友',circle:'圈子',self:'仅自己',favs:'收藏',featured:'精品',profile:'个人主页',checkin:'打卡'};
   const state={view:'square', vis:'friends', dFolded:false, profileUser:'雾弥', profileFrom:'square', profileTarget:null};
   let myCircles = []; // 我加入的圈子（loadCircles 缓存）
+  let myFriends = []; // 我的好友（loadFriends 缓存，@ 提及候选）
+  let mentionIds = []; // 当前帖子已 @ 的用户 ID
+  let commentMentionIds = []; // 当前评论已 @ 的用户 ID
   // 当前登录用户：原型默认雾弥（管理员）；普通用户登录时 isAdmin 应为 false，后台入口不可见/不可跳转
   let currentUser={name:'', isAdmin:false};
   function switchView(v){
@@ -879,6 +897,8 @@
 
   // 发布框
   function openComposer(defVis){
+    mentionIds = [];
+    updateMentionBadge();
     openModal('maskComposer');
     pickVis(defVis);
     renderCirclePick(defVis==='circle' ? currentCircleId : null);
@@ -930,6 +950,67 @@
     const cat = document.getElementById('checkinCategory').value;
     const inp = document.getElementById('checkinCustom');
     inp.placeholder = (cat === 'custom') ? '输入自定义主题名（必填）' : ('自定义后缀（可选，如 redis → '+cat+'redis）');
+  }
+  // ===== @ 提及好友 =====
+  function toggleMentionPicker(){
+    const picker = document.getElementById('mentionPicker');
+    if(picker.style.display === 'none'){
+      renderMentionPicker();
+      picker.style.display = 'block';
+    }else{
+      picker.style.display = 'none';
+    }
+  }
+  function renderMentionPicker(){
+    const picker = document.getElementById('mentionPicker');
+    const available = (myFriends || []).filter(f => !mentionIds.includes(f.id));
+    picker.innerHTML = available.length
+      ? available.map(f => '<div class="d-item" onclick="pickMention('+f.id+')"><div class="av" style="background:#5b7cfa">'+(f.username?f.username[0]:'?')+'</div><div class="d-name">'+escapeHtml(f.username)+'</div></div>').join('')
+      : '<div style="color:var(--t3);font-size:12.5px;padding:10px">没有可 @ 的好友</div>';
+  }
+  function pickMention(id){
+    if(mentionIds.includes(id)) return;
+    const f = (myFriends || []).find(x => x.id === id);
+    const username = f ? f.username : '';
+    mentionIds.push(id);
+    if(wangEditor && username) wangEditor.insertText('@'+username+' ');
+    document.getElementById('mentionPicker').style.display = 'none';
+    updateMentionBadge();
+  }
+  function updateMentionBadge(){
+    const badge = document.getElementById('mentionBadge');
+    badge.textContent = mentionIds.length ? ('已 @ ' + mentionIds.length + ' 人') : '';
+  }
+  // ===== 评论 @ 好友 =====
+  function toggleCommentMentionPicker(){
+    const picker = document.getElementById('commentMentionPicker');
+    if(picker.style.display === 'none'){
+      renderCommentMentionPicker();
+      picker.style.display = 'block';
+    }else{
+      picker.style.display = 'none';
+    }
+  }
+  function renderCommentMentionPicker(){
+    const picker = document.getElementById('commentMentionPicker');
+    const available = (myFriends || []).filter(f => !commentMentionIds.includes(f.id));
+    picker.innerHTML = available.length
+      ? available.map(f => '<div class="d-item" onclick="pickCommentMention('+f.id+')"><div class="av" style="background:#5b7cfa">'+(f.username?f.username[0]:'?')+'</div><div class="d-name">'+escapeHtml(f.username)+'</div></div>').join('')
+      : '<div style="color:var(--t3);font-size:12.5px;padding:10px">没有可 @ 的好友</div>';
+  }
+  function pickCommentMention(id){
+    if(commentMentionIds.includes(id)) return;
+    const f = (myFriends || []).find(x => x.id === id);
+    const username = f ? f.username : '';
+    commentMentionIds.push(id);
+    const input = document.getElementById('commentInput');
+    input.value += '@'+username+' ';
+    document.getElementById('commentMentionPicker').style.display = 'none';
+    updateCommentMentionBadge();
+  }
+  function updateCommentMentionBadge(){
+    const badge = document.getElementById('commentMentionBadge');
+    badge.textContent = commentMentionIds.length ? ('已 @ ' + commentMentionIds.length + ' 人') : '';
   }
   // ===== 打卡日历 =====
   let checkinYear = new Date().getFullYear();
@@ -1052,6 +1133,7 @@
     if(isCheckin){ body.type = 1; body.theme = theme; }
     if(isCheckin && document.getElementById('chkFinish').checked){ body.finish = true; }
     if(circleIds.length) body.circleIds = circleIds;
+    if(mentionIds.length) body.mentions = mentionIds;
     if(featured) body.featured = true;
     if(announcement) body.announcement = true;
     try{
@@ -1068,6 +1150,8 @@
       editPostId = null;
       document.getElementById('checkinCustom').value = '';
       document.getElementById('chkFinish').checked = false;
+      mentionIds = [];
+      updateMentionBadge();
       loadFeed(true);
     }catch(e){ alert(e.message); }
   }
@@ -1077,6 +1161,18 @@
   let feedPosts = {};
   let likedPosts = {};
   function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function escapeRegExp(s){ return (s||'').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  // 把正文里的 @username 替换成高亮可点击链接（跳个人主页）
+  function renderContentWithMentions(content, mentions){
+    if(!content) return '';
+    let html = content;
+    (mentions || []).forEach(m => {
+      if(!m.username) return;
+      const re = new RegExp('@'+escapeRegExp(m.username), 'g');
+      html = html.replace(re, '<a class="mention" onclick="event.stopPropagation();goProfile('+m.userId+')">@'+escapeHtml(m.username)+'</a>');
+    });
+    return html;
+  }
   function fmtTime(t){ return t ? String(t).replace('T',' ').substring(5,16) : ''; }
   function visTag(p){
     const v = p.visibility;
@@ -1126,7 +1222,7 @@
     return '<article class="post" data-id="'+p.id+'">'
       + '<div class="p-head">'+av+'<div class="who"><div class="nick">'+escapeHtml(p.username)+'</div><div class="time">'+fmtTime(p.createTime)+'</div></div>'
       + '<div class="p-tags">'+postTags(p)+'</div></div>'
-      + (p.content?'<div class="p-body rich-body" onclick="openDetail('+p.id+')">'+p.content+'</div>':'')
+      + (p.content?'<div class="p-body rich-body" onclick="openDetail('+p.id+')">'+renderContentWithMentions(p.content, p.mentions)+'</div>':'')
       + imgsHtml
       + '<div class="p-actions">'+actions+'</div>'
       + '</article>';
@@ -1200,13 +1296,14 @@
     try{
       const data = await api('/friends');
       const list = data.list || [];
+      myFriends = list;
       document.getElementById('friendList').innerHTML = list.length
         ? list.map(f=>{
             const av = f.avatar
               ? '<div class="av" style="background-image:url(\''+f.avatar+'\');background-size:cover;background-position:center"></div>'
               : '<div class="av" style="background:#5b7cfa">'+(f.username?f.username[0]:'?')+'</div>';
             const meta = f.source===1 ? '直接好友' : '圈子成员';
-            return '<div class="d-item" onclick="goProfile('+f.id+')">'+av+'<div><div class="d-name">'+escapeHtml(f.username)+'</div><div class="d-meta">'+meta+'</div></div></div>';
+            return '<div class="d-item" onclick="goProfile('+f.id+')">'+av+'<div><div class="d-name">'+escapeHtml(f.displayName || f.username)+'</div><div class="d-meta">'+meta+'</div></div></div>';
           }).join('')
         : '<div style="color:var(--t3);font-size:13px;padding:8px 10px">暂无好友</div>';
     }catch(e){}
@@ -1350,6 +1447,8 @@
     const p = feedPosts[id];
     if(!p){ alert('动态数据不存在'); return; }
     editPostId = id;
+    mentionIds = [];
+    updateMentionBadge();
     openModal('maskComposer');  // 先显示弹层，避免编辑器隐藏状态下 setHtml 报错
     if(wangEditor) wangEditor.setHtml(p.content || '<p><br></p>');
     pendingImgs = (p.images || []).map(img => ({key: img.key, url: img.url}));
@@ -1414,8 +1513,12 @@
     const content = input.value.trim();
     if(!content) return;
     try{
-      await api('/posts/'+currentDetailId+'/comments', {method:'POST', body:{content}});
+      const body = {content};
+      if(commentMentionIds.length) body.mentions = commentMentionIds;
+      await api('/posts/'+currentDetailId+'/comments', {method:'POST', body});
       input.value = '';
+      commentMentionIds = [];
+      updateCommentMentionBadge();
       if(feedPosts[currentDetailId]) feedPosts[currentDetailId].commentCount = (feedPosts[currentDetailId].commentCount||0) + 1;
       openDetail(currentDetailId);
       updatePostCard(currentDetailId);
@@ -1457,7 +1560,7 @@
       }
       document.getElementById('dNick').textContent = p.username;
       document.getElementById('dTime').textContent = fmtTime(p.createTime);
-      document.getElementById('dText').innerHTML = p.content || '';
+      document.getElementById('dText').innerHTML = renderContentWithMentions(p.content, p.mentions);
       const imgs = document.getElementById('dImgs');
       if(p.images && p.images.length){
         imgs.style.display = 'grid';
@@ -1485,7 +1588,7 @@
                 ? '<div class="av" style="width:32px;height:32px;border-radius:50%;background-image:url(\''+r.avatar+'\');background-size:cover;background-position:center"></div>'
                 : '<div class="av" style="width:32px;height:32px;border-radius:50%;background:#5b7cfa;color:#fff;display:flex;align-items:center;justify-content:center">'+(r.username||'?')[0]+'</div>');
             const delBtn = (!isAi && r.userId === currentUser.id) ? '<span style="float:right;font-size:12px;color:var(--t3);cursor:pointer" onclick="delComment('+r.id+')">删除</span>' : '';
-            return '<div class="comment">'+avHtml+'<div class="c-body"><div class="c-nick">'+escapeHtml(r.username)+(isAi?' <span style="font-size:11px;color:var(--primary);background:var(--primary-weak);border-radius:4px;padding:1px 5px">AI</span>':'')+delBtn+'</div><div class="c-text">'+escapeHtml(r.content)+'</div></div></div>';
+            return '<div class="comment">'+avHtml+'<div class="c-body"><div class="c-nick">'+escapeHtml(r.username)+(isAi?' <span style="font-size:11px;color:var(--primary);background:var(--primary-weak);border-radius:4px;padding:1px 5px">AI</span>':'')+delBtn+'</div><div class="c-text">'+renderContentWithMentions(escapeHtml(r.content), r.mentions)+'</div></div></div>';
           }).join('')
         : '<div style="color:var(--t3);font-size:13px">暂无回应</div>';
       document.getElementById('maskDetail').classList.add('show');
