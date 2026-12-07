@@ -77,4 +77,23 @@ public class AdminController {
         adminService.deleteComment(id);
         return Result.ok();
     }
+
+    @GetMapping("/stickers")
+    public Result<Map<String, Object>> stickers(@RequestParam(defaultValue = "1") int pageNum,
+                                                @RequestParam(defaultValue = "20") int pageSize,
+                                                @RequestParam(required = false) Integer status) {
+        return Result.ok(adminService.stickerAudits(pageNum, pageSize, status));
+    }
+
+    @PostMapping("/stickers/{id}/approve")
+    public Result<Void> approveSticker(@PathVariable Long id) {
+        adminService.approveSticker(id);
+        return Result.ok();
+    }
+
+    @PostMapping("/stickers/{id}/reject")
+    public Result<Void> rejectSticker(@PathVariable Long id) {
+        adminService.rejectSticker(id);
+        return Result.ok();
+    }
 }

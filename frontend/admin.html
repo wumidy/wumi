@@ -213,11 +213,7 @@
       </div>
       <table>
         <thead><tr><th>缩略图</th><th>上传者</th><th>标签</th><th>上传时间</th><th>状态</th><th>操作</th></tr></thead>
-        <tbody>
-          <tr><td><div style="width:40px;height:40px;border-radius:8px;background:#eef1f5;display:flex;align-items:center;justify-content:center">😄</div></td><td>小明</td><td>搞笑</td><td>2026-12-05 09:20</td><td><span class="status st-pending">待审核</span></td><td class="ops"><button class="btn ok" onclick="alert('已通过，全站可用')">通过</button><button class="btn danger" onclick="alert('已驳回')">驳回</button></td></tr>
-          <tr><td><div style="width:40px;height:40px;border-radius:8px;background:#eef1f5;display:flex;align-items:center;justify-content:center">🐶</div></td><td>小红</td><td>动物</td><td>2026-12-05 08:45</td><td><span class="status st-pending">待审核</span></td><td class="ops"><button class="btn ok" onclick="alert('已通过，全站可用')">通过</button><button class="btn danger" onclick="alert('已驳回')">驳回</button></td></tr>
-          <tr><td><div style="width:40px;height:40px;border-radius:8px;background:#eef1f5;display:flex;align-items:center;justify-content:center">🤣</div></td><td>阿强</td><td>搞笑</td><td>2026-12-04 21:10</td><td><span class="status st-pending">待审核</span></td><td class="ops"><button class="btn ok" onclick="alert('已通过，全站可用')">通过</button><button class="btn danger" onclick="alert('已驳回')">驳回</button></td></tr>
-        </tbody>
+        <tbody id="stickerTbody"></tbody>
       </table>
       <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;align-items:center;font-size:12.5px;color:var(--t3)"><span>分页加载 · 每页 20 条</span><button class="btn ghost" style="height:30px" onclick="alert('上一页')">上一页</button><button class="btn ghost" style="height:30px" onclick="alert('下一页')">下一页</button></div>
     </section>
@@ -233,6 +229,7 @@
     if(p==='audit') loadAudits();
     else if(p==='accounts') loadUsers();
     else if(p==='content') loadPosts();
+    else if(p==='stickers') loadStickers();
   }
   function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function fmtTime(t){ return t ? String(t).replace('T',' ').substring(0,16) : ''; }
@@ -259,6 +256,27 @@
   }
   async function reject(id){
     try{ await api('/admin/audits/'+id+'/reject', {method:'POST'}); alert('已驳回'); loadAudits(); }catch(e){ alert(e.message); }
+  }
+
+  // 表情包审核
+  async function loadStickers(){
+    try{
+      const data = await api('/admin/stickers', {params:{pageNum:1, pageSize:50}});
+      const list = data.list || [];
+      document.getElementById('stickerTbody').innerHTML = list.length
+        ? list.map(s=>{
+            const status = s.status === 0 ? '<span class="status st-pending">待审核</span>' : (s.status === 1 ? '<span class="status st-on">已通过</span>' : '<span class="status st-reject">已驳回</span>');
+            const ops = s.status === 0 ? '<button class="btn ok" onclick="approveSticker('+s.id+')">通过</button><button class="btn danger" onclick="rejectSticker('+s.id+')">驳回</button>' : '<span style="color:var(--t3)">—</span>';
+            return '<tr><td><img src="'+s.url+'" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#eef1f5"></td><td>'+escapeHtml(s.uploaderName||'')+'</td><td>'+escapeHtml(s.tag||'')+'</td><td>'+fmtTime(s.createTime)+'</td><td>'+status+'</td><td class="ops">'+ops+'</td></tr>';
+          }).join('')
+        : '<tr><td colspan="6" style="color:var(--t3);text-align:center">暂无表情包</td></tr>';
+    }catch(e){ alert(e.message); }
+  }
+  async function approveSticker(id){
+    try{ await api('/admin/stickers/'+id+'/approve', {method:'POST'}); alert('已通过'); loadStickers(); }catch(e){ alert(e.message); }
+  }
+  async function rejectSticker(id){
+    try{ await api('/admin/stickers/'+id+'/reject', {method:'POST'}); alert('已驳回'); loadStickers(); }catch(e){ alert(e.message); }
   }
 
   // 账号管理

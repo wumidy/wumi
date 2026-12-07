@@ -15,5 +15,6 @@ public class CommentVO {
     private String content;
     private Integer isAi;
     private List<MentionVO> mentions; // @提及的用户（高亮跳转用）
+    private String stickerUrl; // 表情包URL（回应里发表情包时）
     private LocalDateTime createTime;
 }

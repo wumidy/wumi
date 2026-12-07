@@ -5,6 +5,7 @@ import com.wumi.common.UserContext;
 import com.wumi.entity.Comment;
 import com.wumi.entity.Favorite;
 import com.wumi.entity.Post;
+import com.wumi.entity.Sticker;
 import com.wumi.entity.User;
 import com.wumi.mapper.CircleMemberMapper;
 import com.wumi.mapper.CommentMapper;
@@ -13,6 +14,7 @@ import com.wumi.mapper.FriendshipMapper;
 import com.wumi.mapper.LikeMapper;
 import com.wumi.mapper.MentionMapper;
 import com.wumi.mapper.PostMapper;
+import com.wumi.mapper.StickerMapper;
 import com.wumi.mapper.UserMapper;
 import com.wumi.service.InteractionService;
 import com.wumi.service.NotificationService;
@@ -43,11 +45,13 @@ public class InteractionServiceImpl implements InteractionService {
     private final FriendshipMapper friendshipMapper;
     private final CircleMemberMapper circleMemberMapper;
     private final UserMapper userMapper;
+    private final StickerMapper stickerMapper;
 
     public InteractionServiceImpl(LikeMapper likeMapper, CommentMapper commentMapper, FavoriteMapper favoriteMapper,
                                   PostMapper postMapper, PostService postService, NotificationService notificationService,
                                   MentionMapper mentionMapper, FriendshipMapper friendshipMapper,
-                                  CircleMemberMapper circleMemberMapper, UserMapper userMapper) {
+                                  CircleMemberMapper circleMemberMapper, UserMapper userMapper,
+                                  StickerMapper stickerMapper) {
         this.likeMapper = likeMapper;
         this.commentMapper = commentMapper;
         this.favoriteMapper = favoriteMapper;
@@ -58,6 +62,7 @@ public class InteractionServiceImpl implements InteractionService {
         this.friendshipMapper = friendshipMapper;
         this.circleMemberMapper = circleMemberMapper;
         this.userMapper = userMapper;
+        this.stickerMapper = stickerMapper;
     }
 
     @Override
@@ -79,24 +84,38 @@ public class InteractionServiceImpl implements InteractionService {
 
     @Override
     @Transactional
-    public Long comment(Long postId, String content, List<Long> mentions) {
+    public Long comment(Long postId, String content, Long stickerId, List<Long> mentions) {
         Long userId = UserContext.getRequired();
         Post post = checkPost(postId);
         String c = content == null ? null : content.trim();
-        if (c == null || c.isEmpty()) {
-            throw new BusinessException("回应内容不能为空");
+        if ((c == null || c.isEmpty()) && stickerId == null) {
+            throw new BusinessException("回应内容和表情包不能同时为空");
         }
-        if (c.length() > 500) {
+        if (c != null && c.length() > 500) {
             throw new BusinessException("回应不能超过 500 字");
+        }
+        if (stickerId != null) {
+            Sticker sticker = stickerMapper.findById(stickerId);
+            if (sticker == null) {
+                throw new BusinessException("表情包不存在");
+            }
+            if (sticker.getStatus() != null && sticker.getStatus() == 2) {
+                throw new BusinessException("表情包已驳回");
+            }
+            if (sticker.getStatus() != null && sticker.getStatus() == 0 && !sticker.getUploaderId().equals(userId)) {
+                throw new BusinessException("表情包待审核，仅上传者可用");
+            }
+            stickerMapper.incrUseCount(stickerId);
         }
         Comment comment = new Comment();
         comment.setPostId(postId);
         comment.setUserId(userId);
-        comment.setContent(c);
+        comment.setContent(c == null || c.isEmpty() ? null : c);
+        comment.setStickerId(stickerId);
         comment.setIsAi(0);
         commentMapper.insert(comment);
         postMapper.incrCommentCount(postId, 1);
-        notificationService.notifyComment(postId, userId, c);
+        notificationService.notifyComment(postId, userId, c == null ? "" : c);
         processCommentMentions(post, comment.getId(), userId, mentions);
         return comment.getId();
     }

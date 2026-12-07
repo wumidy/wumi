@@ -185,6 +185,7 @@
 - 说明：扁平评论 ≤500 字；敏感词过滤；可带表情包；支持 @ 提及。
 - Body：`{ content, stickerId?, mentions? }`
 - 说明：`mentions` 规则同发布动态（禁止 @ 自己、仅限好友、无权则双方 `mention_denied` 提示）。
+- 表情包：`stickerId` 传表情包 ID（已通过，或自己上传的待审核可用；驳回不可用）；纯表情包回应时 `content` 可为空；使用后 `use_count+1`。
 - 响应：`data = { id }`
 
 **33. DELETE /api/comments/{id} — 删除回应**

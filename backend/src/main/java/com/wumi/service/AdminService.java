@@ -21,4 +21,10 @@ public interface AdminService {
     void deletePost(Long id);
 
     void deleteComment(Long id);
+
+    Map<String, Object> stickerAudits(int pageNum, int pageSize, Integer status);
+
+    void approveSticker(Long id);
+
+    void rejectSticker(Long id);
 }

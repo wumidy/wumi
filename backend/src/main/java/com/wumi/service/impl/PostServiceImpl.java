@@ -449,6 +449,9 @@ public class PostServiceImpl implements PostService {
                 c.setAvatar(signAvatar(c.getAvatar()));
             }
             c.setMentions(mentionMapper.findByCommentId(c.getId()));
+            if (c.getStickerUrl() != null && !c.getStickerUrl().isEmpty()) {
+                c.setStickerUrl(ossService.signUrl(c.getStickerUrl()));
+            }
         }
         vo.setComments(comments);
         return vo;

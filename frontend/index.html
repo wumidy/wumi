@@ -593,6 +593,7 @@
     <div class="m-head"><div class="t">设置</div><div class="m-close" onclick="closeModal('modalSettings')">✕</div></div>
     <div class="m-body">
       <div class="field"><label>显示名称（≤30 字，留空则显示用户名）</label><input type="text" id="setDisplayName" maxlength="30" placeholder="如：小明"></div>
+      <div class="field"><label>表情包</label><button class="btn ghost sm" onclick="openStickerManager()">上传 / 管理我的表情包</button></div>
       <div class="field"><label>修改密码</label>
         <input type="password" id="oldPwd" placeholder="旧密码" style="margin-bottom:8px">
         <input type="password" id="newPwd" placeholder="新密码（6-20 字符）">
@@ -604,6 +605,22 @@
         <button class="btn ghost" onclick="changePassword()">改密码</button>
         <button class="btn" onclick="saveSettings()">保存</button>
       </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 表情包管理弹层 ================= -->
+<div class="mask" id="modalStickerManager">
+  <div class="modal">
+    <div class="m-head"><div class="t">我的表情包</div><div class="m-close" onclick="closeModal('modalStickerManager')">✕</div></div>
+    <div class="m-body">
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <input type="file" id="stickerFile" accept="image/gif,image/png,image/webp,image/jpeg" style="display:none" onchange="uploadSticker(this)">
+        <button class="btn sm" onclick="document.getElementById('stickerFile').click()">＋ 上传表情包</button>
+        <input type="text" id="stickerTag" maxlength="20" placeholder="标签（搞笑/日常/动物，可选）" style="flex:1">
+      </div>
+      <div class="hint" style="font-size:12px;color:var(--t3);margin-bottom:12px">GIF / PNG / WebP / JPG ≤2MB；上传后待审核，通过后全站可用</div>
+      <div id="myStickerList" style="display:flex;flex-wrap:wrap;gap:8px"></div>
     </div>
   </div>
 </div>
@@ -627,12 +644,17 @@
     </div>
     <div style="position:relative;margin-top:14px">
       <div class="comment-input" style="margin-top:0">
-        <button class="btn ghost" style="flex:none" onclick="toggleCommentMentionPicker()">@ 好友</button>
-        <input type="text" id="commentInput" maxlength="500" placeholder="写下你的回应…（扁平评论，≤500 字）">
+        <button class="btn ghost" style="flex:none;padding:0 8px" onclick="toggleEmojiPicker()" title="emoji 表情">🙂</button>
+        <button class="btn ghost" style="flex:none;padding:0 8px" onclick="toggleStickerPicker()" title="表情包">😊</button>
+        <button class="btn ghost" style="flex:none;padding:0 8px" onclick="toggleCommentMentionPicker()" title="@ 好友">@</button>
+        <input type="text" id="commentInput" maxlength="500" placeholder="写下你的回应…（≤500 字）">
         <button class="btn" onclick="sendComment()">发送</button>
       </div>
       <span id="commentMentionBadge" style="font-size:11px;color:var(--t3);display:block;margin-top:4px"></span>
+      <div id="stickerPreview" style="margin-top:4px"></div>
+      <div id="emojiPicker" style="display:none;position:absolute;bottom:56px;left:0;width:300px;max-height:240px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.08);z-index:30;padding:8px"></div>
       <div id="commentMentionPicker" style="display:none;position:absolute;bottom:56px;left:0;width:220px;max-height:180px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.08);z-index:30"></div>
+      <div id="stickerPicker" style="display:none;position:absolute;bottom:56px;left:0;width:270px;max-height:200px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.08);z-index:30;padding:8px"></div>
     </div>
   </div>
 </aside>
@@ -666,6 +688,7 @@
   let myFriends = []; // 我的好友（loadFriends 缓存，@ 提及候选）
   let mentionIds = []; // 当前帖子已 @ 的用户 ID
   let commentMentionIds = []; // 当前评论已 @ 的用户 ID
+  let selectedStickerId = null; // 评论选中的表情包 ID
   let quotedPostIds = []; // 当前帖子已引用的帖子 ID
   // 当前登录用户：原型默认雾弥（管理员）；普通用户登录时 isAdmin 应为 false，后台入口不可见/不可跳转
   let currentUser={name:'', isAdmin:false};
@@ -1039,6 +1062,105 @@
   function updateCommentMentionBadge(){
     const badge = document.getElementById('commentMentionBadge');
     badge.textContent = commentMentionIds.length ? ('已 @ ' + commentMentionIds.length + ' 人') : '';
+  }
+  // ===== emoji 快捷栏 =====
+  const EMOJI_CATEGORIES = {
+    '笑脸': '😀😃😄😁😆😅😂🤣😊😇🙂😉😌😍🥰😘😋😛😝😜🤪🤨🤓😎🤩🥳😏😒😞😔😟😕🙁😣😖😫😩🥺😢😭😤😠😡🤬🤯😳🥵🥶😱😨😰😥😓🤗🤔🤭🤫😶😐😑😬🙄😯😦😧😮😲🥱😴🤤😪😵🤐🥴🤢🤮🤧😷🤒🤕🤑🤠',
+    '手势': '👋🤚🖐✋🖖👌🤌🤏✌️🤞🤟🤘🤙👈👉👆👇☝️👍👎✊👊🤛🤜👏🙌👐🤲🤝🙏💪🦾',
+    '爱心': '❤️🧡💛💚💙💜🖤🤍🤎💔❣️💕💞💓💗💖💘💝💟',
+    '动物': '🐶🐱🐭🐹🐰🦊🐻🐼🐨🐯🦁🐮🐷🐸🐵🙈🙉🙊🐔🐧🐦🦆🦅🦉🐺🐴🦄🐝🦋🐞🐢🐍🦖🐳🐬🐟🦈🐙🦀',
+    '食物': '🍏🍎🍐🍊🍋🍌🍉🍇🍓🍈🍒🍑🥭🍍🥥🥝🍅🍆🥦🥬🥒🌽🥕🥔🍠🍞🥖🧀🥚🍳🥩🍗🍔🍟🍕🌭🥪🌮🌯🥗🍜🍲🍛🍣🍱🍙🍚🍘🍢🍡🍧🍨🍦🥧🧁🍰🎂🍭🍬🍫🍿🍩🍪🥜',
+    '活动': '⚽🏀🏈⚾🥎🎾🏐🎱🏓🏸🥊🥋⛳🎿🏂🏋️🤸🤺🏄🏊🚴🏆🥇🥈🥉🎪🎭🎨🎬🎤🎧🎼🎹🥁🎷🎺🎸🎻🎲🎯🎳🎮🎰🧩',
+    '物品': '⌚📱💻⌨️🖥️📷📸🎥📺📻⏰⌛📡🔋🔌💡🔦💸💰💳💎🔧🔨🔩⚙️🧲🔫💣🔪🗡️🛡️🚬⚰️🏺🔮📿💊💉🩹🪥🧻🚽🚿🛁🧼🧽🧴'
+  };
+  function toggleEmojiPicker(){
+    const picker = document.getElementById('emojiPicker');
+    if(picker.style.display === 'none' || picker.style.display === ''){
+      renderEmojiPicker();
+      picker.style.display = 'block';
+    }else{
+      picker.style.display = 'none';
+    }
+  }
+  function renderEmojiPicker(){
+    const picker = document.getElementById('emojiPicker');
+    let html = '';
+    for(const [cat, emojis] of Object.entries(EMOJI_CATEGORIES)){
+      html += '<div style="font-size:12px;color:var(--t3);margin:6px 2px 2px">'+cat+'</div>';
+      html += '<div style="display:flex;flex-wrap:wrap;gap:2px">';
+      for(const e of emojis){
+        html += '<span style="font-size:20px;cursor:pointer;padding:2px;border-radius:4px" onclick="pickEmoji(this.textContent)">'+e+'</span>';
+      }
+      html += '</div>';
+    }
+    picker.innerHTML = html;
+  }
+  function pickEmoji(emoji){
+    const input = document.getElementById('commentInput');
+    input.value += emoji;
+  }
+
+  // ===== 表情包选择器（评论里发） =====
+  async function toggleStickerPicker(){
+    const picker = document.getElementById('stickerPicker');
+    if(picker.style.display === 'none' || picker.style.display === ''){
+      await renderStickerPicker();
+      picker.style.display = 'flex';
+      picker.style.flexWrap = 'wrap';
+      picker.style.gap = '6px';
+    }else{
+      picker.style.display = 'none';
+    }
+  }
+  async function renderStickerPicker(){
+    const picker = document.getElementById('stickerPicker');
+    try {
+      const list = await api('/stickers') || [];
+      picker.innerHTML = list.length
+        ? list.map(s => '<img src="'+s.url+'" style="width:54px;height:54px;object-fit:contain;cursor:pointer;border-radius:6px;background:var(--side-2)" title="'+(s.tag?escapeHtml(s.tag):'')+'" onclick="pickSticker('+s.id+', this.src)">').join('')
+        : '<div style="color:var(--t3);font-size:12.5px;padding:10px;width:100%">暂无已通过的表情包</div>';
+    } catch(e) {
+      picker.innerHTML = '<div style="color:var(--t3);font-size:12.5px;padding:10px;width:100%">加载失败</div>';
+    }
+  }
+  function pickSticker(id, url){
+    selectedStickerId = id;
+    document.getElementById('stickerPreview').innerHTML = '<img src="'+url+'" style="height:40px;max-width:120px;object-fit:contain;border-radius:6px;border:1px solid var(--line)">';
+    document.getElementById('stickerPicker').style.display = 'none';
+  }
+  // ===== 表情包上传/管理 =====
+  function openStickerManager(){
+    openModal('modalStickerManager');
+    loadMyStickers();
+  }
+  async function uploadSticker(input){
+    const file = input.files[0];
+    if(!file) return;
+    if(file.size > 2*1024*1024){ alert('表情包不能超过 2MB'); input.value=''; return; }
+    try{
+      const fd = new FormData();
+      fd.append('file', file);
+      const img = await api('/upload/image', {method:'POST', formData: fd});
+      const tag = document.getElementById('stickerTag').value.trim();
+      await api('/stickers', {method:'POST', body:{url: img.key, tag}});
+      alert('已上传，待管理员审核');
+      document.getElementById('stickerTag').value = '';
+      loadMyStickers();
+    }catch(e){ alert(e.message); }
+    input.value = '';
+  }
+  async function loadMyStickers(){
+    try{
+      const list = await api('/stickers/mine') || [];
+      const box = document.getElementById('myStickerList');
+      box.innerHTML = list.length
+        ? list.map(s => {
+            const statusText = s.status === 0 ? '待审核' : (s.status === 1 ? '已通过' : '已驳回');
+            const statusColor = s.status === 0 ? 'var(--warn)' : (s.status === 1 ? 'var(--ok)' : 'var(--danger)');
+            return '<div style="text-align:center"><img src="'+s.url+'" style="width:64px;height:64px;object-fit:contain;border-radius:8px;background:var(--side-2)"><div style="font-size:11px;color:'+statusColor+';margin-top:2px">'+statusText+'</div></div>';
+          }).join('')
+        : '<div style="color:var(--t3);font-size:12.5px">还没有上传表情包</div>';
+    }catch(e){}
   }
   // ===== # 引用帖子 =====
   function toggleQuotePicker(){
@@ -1585,14 +1707,17 @@
   async function sendComment(){
     const input = document.getElementById('commentInput');
     const content = input.value.trim();
-    if(!content) return;
+    if(!content && !selectedStickerId) return;
     try{
       const body = {content};
+      if(selectedStickerId) body.stickerId = selectedStickerId;
       if(commentMentionIds.length) body.mentions = commentMentionIds;
       await api('/posts/'+currentDetailId+'/comments', {method:'POST', body});
       input.value = '';
       commentMentionIds = [];
       updateCommentMentionBadge();
+      selectedStickerId = null;
+      document.getElementById('stickerPreview').innerHTML = '';
       if(feedPosts[currentDetailId]) feedPosts[currentDetailId].commentCount = (feedPosts[currentDetailId].commentCount||0) + 1;
       openDetail(currentDetailId);
       updatePostCard(currentDetailId);
@@ -1663,7 +1788,8 @@
                 ? '<div class="av" style="width:32px;height:32px;border-radius:50%;background-image:url(\''+r.avatar+'\');background-size:cover;background-position:center"></div>'
                 : '<div class="av" style="width:32px;height:32px;border-radius:50%;background:#5b7cfa;color:#fff;display:flex;align-items:center;justify-content:center">'+(r.username||'?')[0]+'</div>');
             const delBtn = (!isAi && r.userId === currentUser.id) ? '<span style="float:right;font-size:12px;color:var(--t3);cursor:pointer" onclick="delComment('+r.id+')">删除</span>' : '';
-            return '<div class="comment">'+avHtml+'<div class="c-body"><div class="c-nick">'+escapeHtml(r.username)+(isAi?' <span style="font-size:11px;color:var(--primary);background:var(--primary-weak);border-radius:4px;padding:1px 5px">AI</span>':'')+delBtn+'</div><div class="c-text">'+renderContentWithMentions(escapeHtml(r.content), r.mentions)+'</div></div></div>';
+            const stickerHtml = r.stickerUrl ? '<img src="'+r.stickerUrl+'" style="max-width:120px;max-height:120px;border-radius:8px;margin-top:4px;display:block">' : '';
+            return '<div class="comment">'+avHtml+'<div class="c-body"><div class="c-nick">'+escapeHtml(r.username)+(isAi?' <span style="font-size:11px;color:var(--primary);background:var(--primary-weak);border-radius:4px;padding:1px 5px">AI</span>':'')+delBtn+'</div><div class="c-text">'+renderContentWithMentions(escapeHtml(r.content||''), r.mentions)+stickerHtml+'</div></div></div>';
           }).join('')
         : '<div style="color:var(--t3);font-size:13px">暂无回应</div>';
       document.getElementById('maskDetail').classList.add('show');

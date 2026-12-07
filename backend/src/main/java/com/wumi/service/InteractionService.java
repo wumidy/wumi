@@ -11,7 +11,7 @@ public interface InteractionService {
     Map<String, Object> toggleLike(Long postId);
 
     /** 回应，返回 commentId */
-    Long comment(Long postId, String content, List<Long> mentions);
+    Long comment(Long postId, String content, Long stickerId, List<Long> mentions);
 
     /** 删除回应（作者本人） */
     void deleteComment(Long commentId);

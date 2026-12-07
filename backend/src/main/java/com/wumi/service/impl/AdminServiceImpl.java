@@ -8,10 +8,13 @@ import com.wumi.entity.Comment;
 import com.wumi.entity.User;
 import com.wumi.mapper.CommentMapper;
 import com.wumi.mapper.PostMapper;
+import com.wumi.mapper.StickerMapper;
 import com.wumi.mapper.UserMapper;
 import com.wumi.service.AdminService;
+import com.wumi.service.OssService;
 import com.wumi.service.PostService;
 import com.wumi.vo.AdminPostVO;
+import com.wumi.vo.AdminStickerVO;
 import com.wumi.vo.AdminUserVO;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -27,13 +30,18 @@ public class AdminServiceImpl implements AdminService {
     private final PostMapper postMapper;
     private final CommentMapper commentMapper;
     private final PostService postService;
+    private final StickerMapper stickerMapper;
+    private final OssService ossService;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-    public AdminServiceImpl(UserMapper userMapper, PostMapper postMapper, CommentMapper commentMapper, PostService postService) {
+    public AdminServiceImpl(UserMapper userMapper, PostMapper postMapper, CommentMapper commentMapper, PostService postService,
+                            StickerMapper stickerMapper, OssService ossService) {
         this.userMapper = userMapper;
         this.postMapper = postMapper;
         this.commentMapper = commentMapper;
         this.postService = postService;
+        this.stickerMapper = stickerMapper;
+        this.ossService = ossService;
     }
 
     private void checkAdmin() {
@@ -114,5 +122,29 @@ public class AdminServiceImpl implements AdminService {
         }
         commentMapper.delete(id);
         postMapper.incrCommentCount(comment.getPostId(), -1);
+    }
+
+    @Override
+    public Map<String, Object> stickerAudits(int pageNum, int pageSize, Integer status) {
+        checkAdmin();
+        PageHelper.startPage(pageNum, pageSize);
+        List<AdminStickerVO> list = stickerMapper.findAudits(status);
+        for (AdminStickerVO s : list) {
+            s.setUrl(ossService.signUrl(s.getUrl()));
+        }
+        PageInfo<AdminStickerVO> page = new PageInfo<>(list);
+        return Map.of("total", page.getTotal(), "list", list);
+    }
+
+    @Override
+    public void approveSticker(Long id) {
+        checkAdmin();
+        stickerMapper.approve(id);
+    }
+
+    @Override
+    public void rejectSticker(Long id) {
+        checkAdmin();
+        stickerMapper.reject(id);
     }
 }
