@@ -83,6 +83,14 @@ public interface PostMapper {
             + "</script>")
     List<Post> findCheckins(@Param("userId") Long userId, @Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
 
+    // 某用户指定日期之后的打卡记录（AI 打卡总结用）
+    @Select("SELECT theme, checkin_date, streak_days FROM posts WHERE user_id = #{userId} AND type = 1 AND checkin_date >= #{start} ORDER BY checkin_date ASC")
+    List<Post> findCheckinsSince(@Param("userId") Long userId, @Param("start") LocalDate start);
+
+    // 某用户最近的动态（AI 总结帖子用）
+    @Select("SELECT * FROM posts WHERE user_id = #{userId} ORDER BY create_time DESC, id DESC LIMIT #{limit}")
+    List<Post> findRecentPosts(@Param("userId") Long userId, @Param("limit") int limit);
+
     // 仅自己视图：自己的「仅自己」动态
     @Select("<script>"
             + "SELECT * FROM posts WHERE user_id = #{userId} AND visibility = 0"

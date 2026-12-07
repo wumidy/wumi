@@ -236,9 +236,9 @@
 - Body：`{ message, postId? }`
 - 响应：`data = { reply }`
 
-**43. POST /api/posts/{id}/summon-ai — 召唤 AI 评论**
-- 说明：手动召唤哈基弥评论；每用户每天限 3 次。
-- 响应：`data = null`
+**43. POST /api/ai/posts/{id}/summon — 召唤 AI 评论**
+- 说明：手动召唤哈基弥到自己帖子下评论；仅作者可召唤；每用户每天限 3 次。
+- 响应：`data = { comment }`
 
 ### 3.11 邀请码
 

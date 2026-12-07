@@ -235,3 +235,13 @@ CREATE TABLE friend_requests (
     PRIMARY KEY (id),
     KEY idx_to_status (to_user, status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='好友申请';
+
+-- 19. AI 调用限流记录
+CREATE TABLE ai_usage (
+    id          BIGINT      NOT NULL AUTO_INCREMENT COMMENT 'ID',
+    user_id     BIGINT      NOT NULL COMMENT '触发用户ID(type=auto时为帖子作者)',
+    type        VARCHAR(16) NOT NULL COMMENT 'chat聊天/summon召唤/auto主动评论',
+    create_time DATETIME    NOT NULL COMMENT '触发时间',
+    PRIMARY KEY (id),
+    KEY idx_user_type_time (user_id, type, create_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='AI调用限流记录';

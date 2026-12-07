@@ -35,3 +35,12 @@ oss:
   region: cn-beijing
   access-key-id: ${OSS_ACCESS_KEY_ID:}
   access-key-secret: ${OSS_ACCESS_KEY_SECRET:}
+
+deepseek:
+  api-key: ${DEEPSEEK_API_KEY:}
+  base-url: https://api.deepseek.com
+  model: deepseek-chat
+  daily-chat-limit: 10
+  daily-summon-limit: 3
+  daily-auto-limit: 10
+  recent-post-limit: 5

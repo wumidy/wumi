@@ -1,6 +1,7 @@
 package com.wumi.service.impl;
 
 import com.wumi.common.BusinessException;
+import com.wumi.common.PostPublishedEvent;
 import com.wumi.common.UserContext;
 import com.wumi.dto.PostImageRequest;
 import com.wumi.dto.PostRequest;
@@ -27,6 +28,7 @@ import com.wumi.vo.PostImageVO;
 import com.wumi.vo.PostVO;
 import com.wumi.vo.PublishResultVO;
 import com.wumi.vo.QuotedPostVO;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.jsoup.Jsoup;
@@ -66,12 +68,14 @@ public class PostServiceImpl implements PostService {
     private final MentionMapper mentionMapper;
     private final QuoteMapper quoteMapper;
     private final NotificationService notificationService;
+    private final ApplicationEventPublisher applicationEventPublisher;
 
     public PostServiceImpl(PostMapper postMapper, PostMediaMapper postMediaMapper, UserMapper userMapper,
                            OssService ossService, LikeMapper likeMapper, CommentMapper commentMapper,
                            FriendshipMapper friendshipMapper, CircleMemberMapper circleMemberMapper,
                            PostCircleMapper postCircleMapper, MentionMapper mentionMapper,
-                           QuoteMapper quoteMapper, NotificationService notificationService) {
+                           QuoteMapper quoteMapper, NotificationService notificationService,
+                           ApplicationEventPublisher applicationEventPublisher) {
         this.postMapper = postMapper;
         this.postMediaMapper = postMediaMapper;
         this.userMapper = userMapper;
@@ -84,6 +88,7 @@ public class PostServiceImpl implements PostService {
         this.mentionMapper = mentionMapper;
         this.quoteMapper = quoteMapper;
         this.notificationService = notificationService;
+        this.applicationEventPublisher = applicationEventPublisher;
     }
 
     @Override
@@ -141,6 +146,7 @@ public class PostServiceImpl implements PostService {
         if (type == 1) {
             vo.setStreakDays(streakDays);
         }
+        applicationEventPublisher.publishEvent(new PostPublishedEvent(post.getId()));
         return vo;
     }
 

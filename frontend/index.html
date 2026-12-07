@@ -663,20 +663,8 @@
 <div class="mask" id="maskAI" onclick="closeAIChat()"></div>
 <aside class="drawer detail" id="drawerAI">
   <div class="d-head"><div class="t">🤖 哈基弥</div><div class="m-close" onclick="closeAIChat()">✕</div></div>
-  <div style="flex:1;overflow-y:auto;padding:16px 20px;">
-    <div style="display:flex;gap:10px;margin-bottom:14px;">
-      <div style="width:34px;height:34px;border-radius:50%;background:#5b7cfa;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px">🤖</div>
-      <div style="background:var(--side-2);border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.6">嗨，我是哈基弥～ 点你自己帖子上的「✨ 哈基弥解读」，我就能帮你分析；也能问我打卡总结哦。</div>
-    </div>
-    <div style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:14px;">
-      <div style="background:var(--primary);color:#fff;border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.6">帮我总结一下我这周的早起打卡</div>
-    </div>
-    <div style="display:flex;gap:10px;margin-bottom:14px;">
-      <div style="width:34px;height:34px;border-radius:50%;background:#5b7cfa;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px">🤖</div>
-      <div style="background:var(--side-2);border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.6">（示意）后端会读取你的打卡数据生成总结报告～ 哈基弥只能分析你自己的数据哦。</div>
-    </div>
-  </div>
-  <div class="comment-input" style="padding:14px 20px;border-top:1px solid var(--line)"><input type="text" placeholder="和哈基弥聊聊…（仅能分析你自己的数据）"><button class="btn" onclick="alert('已发送（示意）')">发送</button></div>
+  <div id="aiMsg" style="flex:1;overflow-y:auto;padding:16px 20px;"></div>
+  <div class="comment-input" style="padding:14px 20px;border-top:1px solid var(--line)"><input type="text" id="aiInput" placeholder="和哈基弥聊聊…（仅能分析你自己的数据）" onkeydown="if(event.key==='Enter')sendAi()"><button class="btn" onclick="sendAi()">发送</button></div>
 </aside>
 
 <script src="js/wangEditor/index.js"></script>
@@ -1403,7 +1391,9 @@
       + '<div class="act" onclick="toggleFav('+p.id+', this)">🔖 收藏</div>'
       + '<div class="spacer"></div>';
     if(isMine){
-      actions += '<div class="act" style="color:var(--t3)" onclick="editPost('+p.id+')">编辑</div>'
+      actions += '<div class="act" style="color:var(--primary)" onclick="openAIChat('+p.id+')">✨ 解读</div>'
+        + '<div class="act" style="color:var(--primary)" onclick="summonAi('+p.id+')">召唤</div>'
+        + '<div class="act" style="color:var(--t3)" onclick="editPost('+p.id+')">编辑</div>'
         + '<div class="act" style="color:var(--danger)" onclick="delPost('+p.id+')">删除</div>';
     }
     if(currentUser.isAdmin && p.isFeatured === 1){
@@ -1806,13 +1796,54 @@
   function toggleDetailFull(){
     document.getElementById('drawerDetail').classList.toggle('full');
   }
-  function openAIChat(){
+  let aiPostId = null;
+  function openAIChat(postId){
+    aiPostId = postId || null;
     document.getElementById('maskAI').classList.add('show');
     document.getElementById('drawerAI').classList.add('show');
+    const box = document.getElementById('aiMsg');
+    if(aiPostId){
+      appendAiMsg('user', '✨ 帮我解读这条动态');
+      doAiChat('帮我解读一下这条动态', aiPostId);
+      aiPostId = null;
+    } else if(!box.dataset.inited){
+      box.dataset.inited = '1';
+      appendAiMsg('ai', '嗨，我是哈基弥～ 点你自己帖子上的「✨ 解读」，我就能帮你分析；也能问我打卡总结哦。');
+    }
   }
   function closeAIChat(){
     document.getElementById('maskAI').classList.remove('show');
     document.getElementById('drawerAI').classList.remove('show');
+  }
+  function appendAiMsg(role, text){
+    const box = document.getElementById('aiMsg');
+    const html = role === 'ai'
+      ? '<div style="display:flex;gap:10px;margin-bottom:14px;"><div style="width:34px;height:34px;border-radius:50%;background:#5b7cfa;color:#fff;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px">🤖</div><div style="background:var(--side-2);border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;max-width:80%">'+escapeHtml(text)+'</div></div>'
+      : '<div style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:14px;"><div style="background:var(--primary);color:#fff;border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.6;white-space:pre-wrap;max-width:80%">'+escapeHtml(text)+'</div></div>';
+    box.insertAdjacentHTML('beforeend', html);
+    box.scrollTop = box.scrollHeight;
+  }
+  async function sendAi(){
+    const input = document.getElementById('aiInput');
+    const msg = input.value.trim();
+    if(!msg) return;
+    input.value = '';
+    appendAiMsg('user', msg);
+    await doAiChat(msg, null);
+  }
+  async function doAiChat(message, postId){
+    try{
+      const data = await api('/ai/chat', {method:'POST', body:{message, postId}});
+      appendAiMsg('ai', data.reply);
+    }catch(e){
+      appendAiMsg('ai', '😅 ' + e.message);
+    }
+  }
+  async function summonAi(postId){
+    try{
+      const data = await api('/ai/posts/'+postId+'/summon', {method:'POST'});
+      alert('哈基弥已回应：' + data.comment);
+    }catch(e){ alert(e.message); }
   }
   function detailOf(el){ const p=el.closest('.post'); return p?p.dataset.id:'p1'; }
   async function delFriend(userId){
