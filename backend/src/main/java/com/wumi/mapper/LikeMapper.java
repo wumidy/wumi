@@ -8,9 +8,11 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/** 点赞 Mapper：点赞关系与点赞人名单。 */
 @Mapper
 public interface LikeMapper {
 
+    // 前 3 个点赞人用户名（详情页展示）
     @Select("SELECT u.username FROM likes l JOIN users u ON l.user_id = u.id WHERE l.post_id = #{postId} ORDER BY l.create_time ASC LIMIT 3")
     List<String> findTopNames(@Param("postId") Long postId);
 

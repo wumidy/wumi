@@ -5,6 +5,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 
+/** AI 调用记录 Mapper：记录每次 AI 调用类型与时间，支撑每日限流统计。 */
 @Mapper
 public interface AiUsageMapper {
 

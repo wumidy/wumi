@@ -12,10 +12,12 @@ public class Result<T> {
     private String message;
     private T data;
 
+    /** 成功响应（无数据） */
     public static <T> Result<T> ok() {
         return ok(null);
     }
 
+    /** 成功响应（带数据） */
     public static <T> Result<T> ok(T data) {
         Result<T> r = new Result<>();
         r.code = 1;
@@ -24,6 +26,7 @@ public class Result<T> {
         return r;
     }
 
+    /** 失败响应 */
     public static <T> Result<T> fail(String message) {
         Result<T> r = new Result<>();
         r.code = 0;

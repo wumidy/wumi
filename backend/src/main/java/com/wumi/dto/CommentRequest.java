@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.util.List;
 
+/** 发表评论/回应请求体 */
 @Data
 public class CommentRequest {
 

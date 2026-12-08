@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/** 动态媒体 Mapper：图片媒体的增查删。 */
 @Mapper
 public interface PostMediaMapper {
 
@@ -17,6 +18,7 @@ public interface PostMediaMapper {
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insert(PostMedia media);
 
+    // 按排序取某动态全部媒体
     @Select("SELECT * FROM posts_media WHERE post_id = #{postId} ORDER BY sort_order")
     List<PostMedia> findByPostId(Long postId);
 

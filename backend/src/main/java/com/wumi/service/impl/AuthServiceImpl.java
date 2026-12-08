@@ -16,9 +16,13 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.Set;
 
+/**
+ * 认证服务：注册申请（验证题+待审核）、登录鉴权（失败锁定）与 JWT 签发。
+ */
 @Service
 public class AuthServiceImpl implements AuthService {
 
+    // 注册验证题答案：私密小圈子的入门门槛，答错直接拒绝申请
     private static final Set<String> QUIZ_ANSWERS = Set.of("雾弥", "雾弥东隅", "雾弥雾");
 
     private final UserMapper userMapper;
@@ -32,6 +36,7 @@ public class AuthServiceImpl implements AuthService {
         this.ossService = ossService;
     }
 
+    /** 注册提交：验证题校验 + 用户名/邮箱唯一性，密码 BCrypt 加密，初始状态待审核。 */
     @Override
     public void register(RegisterRequest req) {
         if (!QUIZ_ANSWERS.contains(req.getQuiz())) {
@@ -49,23 +54,27 @@ public class AuthServiceImpl implements AuthService {
         user.setDisplayName(dn == null || dn.isEmpty() ? null : dn);
         user.setPassword(encoder.encode(req.getPassword()));
         user.setEmail(req.getEmail());
+        // status=0 待审核：需管理员通过后才能登录
         user.setStatus(0);
         user.setIsAdmin(0);
         user.setLoginFailCount(0);
         userMapper.insert(user);
     }
 
+    /** 登录：校验密码，失败累计 5 次锁定 10 分钟，成功后签发 JWT。 */
     @Override
     public LoginVO login(LoginRequest req) {
         User user = userMapper.findByUsername(req.getUsername());
         if (user == null) {
             throw new BusinessException("用户名或密码错误");
         }
+        // 锁定期间拒绝尝试，防暴力破解
         if (user.getLockUntil() != null && user.getLockUntil().isAfter(LocalDateTime.now())) {
             throw new BusinessException("尝试次数过多，请稍后再试");
         }
         if (!encoder.matches(req.getPassword(), user.getPassword())) {
             int fail = (user.getLoginFailCount() == null ? 0 : user.getLoginFailCount()) + 1;
+            // 连续失败 5 次：锁定 10 分钟
             if (fail >= 5) {
                 userMapper.incrFailCountAndLock(user.getId(), LocalDateTime.now().plusMinutes(10));
                 throw new BusinessException("尝试次数过多，请稍后再试");
@@ -73,6 +82,7 @@ public class AuthServiceImpl implements AuthService {
             userMapper.incrFailCount(user.getId());
             throw new BusinessException("用户名或密码错误");
         }
+        // 登录态校验：0待审核 / 2驳回 / 3禁用 均不可登录
         if (user.getStatus() == null || user.getStatus() == 0) {
             throw new BusinessException("账号待审核中，请等待管理员审核");
         }

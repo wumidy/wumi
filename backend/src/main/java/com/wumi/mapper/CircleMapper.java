@@ -7,6 +7,7 @@ import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Select;
 
+/** 圈子 Mapper：圈子的增查删。 */
 @Mapper
 public interface CircleMapper {
 

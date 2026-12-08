@@ -10,6 +10,9 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 
+/**
+ * 打卡服务：提供打卡日历查询。
+ */
 @Service
 public class CheckinServiceImpl implements CheckinService {
 
@@ -19,6 +22,7 @@ public class CheckinServiceImpl implements CheckinService {
         this.postMapper = postMapper;
     }
 
+    /** 查询某月打卡日历：每天是否打卡及当天最大连续天数。 */
     @Override
     public List<CheckinDayVO> calendar(int year, int month) {
         Long userId = UserContext.getRequired();

@@ -2,6 +2,7 @@ package com.wumi.service;
 
 import com.wumi.vo.AiChatVO;
 
+/** AI 助手「哈基弥」服务：聊天解读、手动召唤评论与随机自动评论。 */
 public interface AiService {
 
     /** 场景2：单轮聊天/解读（可带帖子上下文），已校验权限 + 限流。 */

@@ -43,6 +43,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+/**
+ * 动态服务：发布/编辑/删除、四档可见性过滤、Feed 与打卡，是可见性与引用体系的业务核心。
+ */
 @Service
 public class PostServiceImpl implements PostService {
 
@@ -91,6 +94,7 @@ public class PostServiceImpl implements PostService {
         this.applicationEventPublisher = applicationEventPublisher;
     }
 
+    /** 发布动态：校验可见性/精品公告权限、计算打卡连续天数、保存媒体/圈子/@提及/#引用，最后发布事件触发 AI。 */
     @Override
     @Transactional
     public PublishResultVO publish(PostRequest req) {
@@ -112,6 +116,7 @@ public class PostServiceImpl implements PostService {
         if ((featured || announcement) && !isAdmin(userId)) {
             throw new BusinessException("仅管理员可发布精品/公告");
         }
+        // 精品/公告强制广场可见（公告只在广场置顶展示）
         if (featured || announcement) {
             visibility = 3;
         }
@@ -268,6 +273,7 @@ public class PostServiceImpl implements PostService {
         return null;
     }
 
+    /** 编辑动态：重建媒体与圈子关联（旧媒体先删 OSS），仅本人可操作。 */
     @Override
     @Transactional
     public void update(Long postId, PostRequest req) {
@@ -296,6 +302,7 @@ public class PostServiceImpl implements PostService {
         if ((featured || announcement) && !isAdmin(userId)) {
             throw new BusinessException("仅管理员可发布精品/公告");
         }
+        // 精品/公告强制广场可见（公告只在广场置顶展示）
         if (featured || announcement) {
             visibility = 3;
         }
@@ -311,6 +318,7 @@ public class PostServiceImpl implements PostService {
         postMapper.update(postId, content, visibility, images.size(), featured ? 1 : 0, announcement ? 1 : 0);
     }
 
+    /** 删除自己的动态（硬删除，级联删除媒体/圈子关联与 OSS 图片）。 */
     @Override
     @Transactional
     public void delete(Long postId) {
@@ -325,6 +333,7 @@ public class PostServiceImpl implements PostService {
         deletePostInternal(postId);
     }
 
+    /** 管理员删除任意动态，复用级联删除逻辑。 */
     @Override
     @Transactional
     public void adminDelete(Long postId) {
@@ -344,6 +353,7 @@ public class PostServiceImpl implements PostService {
         postMapper.delete(postId);
     }
 
+    /** Feed 主入口：按视图（self/friends/circle/profile/featured/square）分派，使用(创建时间,id)复合游标分页。 */
     @Override
     public FeedVO feed(String view, Long circleId, Long targetUserId, String cursor, int limit) {
         Long userId = UserContext.getRequired();
@@ -405,6 +415,7 @@ public class PostServiceImpl implements PostService {
         return vo;
     }
 
+    /** 我的打卡记录 Feed（type=1）。 */
     @Override
     public FeedVO checkinFeed(String cursor, int limit) {
         Long userId = UserContext.getRequired();
@@ -433,6 +444,7 @@ public class PostServiceImpl implements PostService {
         return vo;
     }
 
+    /** 动态详情：可见性校验后组装点赞人、回应（含 AI 回应与 @提及、表情包加签）。 */
     @Override
     public PostDetailVO detail(Long postId) {
         Long userId = UserContext.getRequired();
@@ -463,12 +475,14 @@ public class PostServiceImpl implements PostService {
         return vo;
     }
 
+    /** 组装单个动态 VO（供收藏列表等复用），可见性由调用方控制。 */
     @Override
     public PostVO getPostVO(Long postId) {
         Post post = postMapper.findById(postId);
         return post == null ? null : toPostVO(post);
     }
 
+    /** 取消精品标志（仅管理员）。 */
     @Override
     @Transactional
     public void unfeature(Long postId) {
@@ -482,6 +496,7 @@ public class PostServiceImpl implements PostService {
         postMapper.clearFeatured(postId);
     }
 
+    /** 取消公告标志（仅管理员）。 */
     @Override
     @Transactional
     public void unannounce(Long postId) {
@@ -500,6 +515,7 @@ public class PostServiceImpl implements PostService {
         return user != null && user.getIsAdmin() != null && user.getIsAdmin() == 1;
     }
 
+    /** 当前用户是否能查看该动态。 */
     @Override
     public boolean canView(Long postId) {
         Long userId = UserContext.getRequired();
@@ -507,6 +523,7 @@ public class PostServiceImpl implements PostService {
         return post != null && canView(post, userId);
     }
 
+    /** 指定用户是否能查看该动态（供 @提及等场景复用）。 */
     @Override
     public boolean canView(Long postId, Long userId) {
         Post post = postMapper.findById(postId);
@@ -514,20 +531,26 @@ public class PostServiceImpl implements PostService {
     }
 
     private boolean canView(Post post, Long userId) {
+        // 可见性四档：0仅自己 1好友 2圈子 3广场；好友 = 直接好友 ∪ 圈子成员
         int v = post.getVisibility();
         if (v == 3) {
+            // 广场：所有人可见
             return true;
         }
         if (post.getUserId().equals(userId)) {
+            // 作者本人永远可见
             return true;
         }
         if (v == 0) {
+            // 仅自己：非作者一律不可见
             return false;
         }
         if (v == 1) {
+            // 仅好友：直接好友或同圈成员
             return friendshipMapper.isDirectFriend(userId, post.getUserId()) > 0
                     || circleMemberMapper.hasCommonCircle(userId, post.getUserId()) > 0;
         }
+        // 仅圈子：查看者须在帖子关联的某个圈子中
         return postCircleMapper.isViewerInCircles(post.getId(), userId) > 0;
     }
 

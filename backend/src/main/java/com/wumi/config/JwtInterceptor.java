@@ -9,12 +9,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+/**
+ * JWT 登录拦截器，校验 Authorization 头并把用户ID写入 UserContext
+ */
 @Component
 public class JwtInterceptor implements HandlerInterceptor {
 
     @Autowired
     private JwtUtil jwtUtil;
 
+    /** 放行 OPTIONS 预检，校验 Bearer token，解析用户ID写入上下文，失败抛未登录异常 */
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
@@ -31,6 +35,7 @@ public class JwtInterceptor implements HandlerInterceptor {
         throw new BusinessException("未登录或登录已过期");
     }
 
+    /** 请求结束后清理用户上下文 */
     @Override
     public void afterCompletion(HttpServletRequest request, HttpServletResponse response, Object handler, Exception ex) {
         UserContext.clear();

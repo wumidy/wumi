@@ -5,6 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** 动态列表项响应 VO */
 @Data
 public class PostVO {
 

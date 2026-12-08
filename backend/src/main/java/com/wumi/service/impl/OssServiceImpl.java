@@ -15,6 +15,9 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+/**
+ * OSS 对象存储服务：上传头像/图片、签名 URL（带缓存）、删除对象。
+ */
 @Service
 public class OssServiceImpl implements OssService {
 
@@ -35,6 +38,7 @@ public class OssServiceImpl implements OssService {
         this.oss = oss;
     }
 
+    /** 上传头像：2MB 内、jpg/jpeg/png/webp，存 avatar/ 目录（公开访问）。 */
     @Override
     public Map<String, String> uploadAvatar(MultipartFile file) {
         checkFile(file, AVATAR_MAX, AVATAR_EXTS, "头像");
@@ -43,6 +47,7 @@ public class OssServiceImpl implements OssService {
         return Map.of("url", signUrl(key), "key", key);
     }
 
+    /** 上传动态图片：15MB 内，存 post/ 目录（私有，走签名 URL），返回签名地址与 key。 */
     @Override
     public ImageVO uploadImage(MultipartFile file) {
         checkFile(file, IMAGE_MAX, IMAGE_EXTS, "图片");
@@ -56,6 +61,7 @@ public class OssServiceImpl implements OssService {
         return vo;
     }
 
+    /** 生成带缓存的签名 URL：缓存 10 分钟（小于 15 分钟有效期），避免频繁请求 OSS。 */
     @Override
     public String signUrl(String key) {
         if (key == null || key.isEmpty()) {
@@ -72,6 +78,7 @@ public class OssServiceImpl implements OssService {
         return url;
     }
 
+    /** 删除对象：失败不影响主流程（动态硬删除时级联调用）。 */
     @Override
     public void deleteObject(String key) {
         if (key == null || key.isEmpty()) {

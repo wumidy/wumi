@@ -11,6 +11,7 @@ import org.apache.ibatis.annotations.Update;
 
 import java.util.List;
 
+/** 表情包 Mapper：上传、审核、使用计数与审核列表。 */
 @Mapper
 public interface StickerMapper {
 

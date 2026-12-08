@@ -18,6 +18,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 通知服务：通知列表/已读/未读数，以及各业务事件的通知写入（点赞合并、@提及被拒双向通知等）。
+ */
 @Service
 public class NotificationServiceImpl implements NotificationService {
 
@@ -34,6 +37,7 @@ public class NotificationServiceImpl implements NotificationService {
         this.ossService = ossService;
     }
 
+    /** 分页查询我的通知，并对触发者头像加签。 */
     @Override
     public Map<String, Object> list(int pageNum, int pageSize) {
         Long userId = UserContext.getRequired();
@@ -48,6 +52,7 @@ public class NotificationServiceImpl implements NotificationService {
         return Map.of("total", page.getTotal(), "list", list);
     }
 
+    /** 标记单条（id 非空）或全部通知已读。 */
     @Override
     public void read(Long id) {
         Long userId = UserContext.getRequired();
@@ -58,12 +63,14 @@ public class NotificationServiceImpl implements NotificationService {
         }
     }
 
+    /** 未读通知数（前端轮询用）。 */
     @Override
     public Map<String, Object> unreadCount() {
         Long userId = UserContext.getRequired();
         return Map.of("count", notificationMapper.unreadCount(userId));
     }
 
+    /** 点赞通知：同一帖子的多个点赞合并为一条「N 人赞了」，避免刷屏。 */
     @Override
     @Transactional
     public void notifyLike(Long postId, Long actorId) {
@@ -72,6 +79,7 @@ public class NotificationServiceImpl implements NotificationService {
             return;
         }
         String actorName = username(actorId);
+        // 已有未读点赞通知则合并文案，避免同帖多条点赞通知刷屏
         Notification existing = notificationMapper.findLikeNotice(post.getUserId(), postId);
         if (existing != null) {
             int n = Math.max(1, post.getLikeCount());
@@ -88,6 +96,7 @@ public class NotificationServiceImpl implements NotificationService {
         }
     }
 
+    /** 回应通知：截取回应前 30 字作为摘要。 */
     @Override
     @Transactional
     public void notifyComment(Long postId, Long actorId, String commentContent) {
@@ -109,6 +118,7 @@ public class NotificationServiceImpl implements NotificationService {
         notificationMapper.insert(notif);
     }
 
+    /** 好友申请通知。 */
     @Override
     @Transactional
     public void notifyFriendRequest(Long toUserId, Long fromUserId) {
@@ -121,6 +131,7 @@ public class NotificationServiceImpl implements NotificationService {
         notificationMapper.insert(notif);
     }
 
+    /** 打卡提醒通知（定时任务触发）。 */
     @Override
     @Transactional
     public void notifyCheckinReminder(Long userId) {
@@ -132,6 +143,7 @@ public class NotificationServiceImpl implements NotificationService {
         notificationMapper.insert(notif);
     }
 
+    /** 帖子 @提及通知。 */
     @Override
     @Transactional
     public void notifyMention(Long postId, Long actorId, Long mentionedUserId) {
@@ -145,6 +157,7 @@ public class NotificationServiceImpl implements NotificationService {
         notificationMapper.insert(notif);
     }
 
+    /** 回应 @提及通知。 */
     @Override
     @Transactional
     public void notifyCommentMention(Long postId, Long actorId, Long mentionedUserId) {
@@ -158,6 +171,7 @@ public class NotificationServiceImpl implements NotificationService {
         notificationMapper.insert(notif);
     }
 
+    /** @提及被拒：既告知被提及者「有动态提到你但无权查看」，也告知发帖人。 */
     @Override
     @Transactional
     public void notifyMentionDenied(Long postId, Long actorId, Long mentionedUserId) {
@@ -180,6 +194,7 @@ public class NotificationServiceImpl implements NotificationService {
         notificationMapper.insert(toActor);
     }
 
+    /** 好友申请处理后，标记相关申请通知已读。 */
     @Override
     public void markFriendRequestRead(Long userId, Long actorId) {
         notificationMapper.markFriendRequestRead(userId, actorId);

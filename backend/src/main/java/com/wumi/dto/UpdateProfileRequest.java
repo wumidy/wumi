@@ -3,6 +3,7 @@ package com.wumi.dto;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+/** 修改个人资料请求体 */
 @Data
 public class UpdateProfileRequest {
 

@@ -6,6 +6,9 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
+/**
+ * 应用启动类，开启定时任务与异步支持并扫描 Mapper 接口
+ */
 @SpringBootApplication
 @EnableScheduling
 @EnableAsync

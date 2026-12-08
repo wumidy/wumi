@@ -2,6 +2,7 @@ package com.wumi.vo;
 
 import lombok.Data;
 
+/** 用户信息 VO */
 @Data
 public class UserVO {
 
@@ -11,5 +12,5 @@ public class UserVO {
     private String email;
     private String avatar;
     private String bio;
-    private Integer isAdmin;
+    private Integer isAdmin; // 0否/1是
 }

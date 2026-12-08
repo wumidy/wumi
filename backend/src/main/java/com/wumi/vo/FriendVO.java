@@ -2,6 +2,7 @@ package com.wumi.vo;
 
 import lombok.Data;
 
+/** 好友列表项 VO */
 @Data
 public class FriendVO {
 

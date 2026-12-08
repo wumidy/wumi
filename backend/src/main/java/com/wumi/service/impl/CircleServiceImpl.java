@@ -20,10 +20,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+/**
+ * 圈子服务：圈子创建、成员管理、邀请码加入与解散（人数上限 15）。
+ */
 @Service
 public class CircleServiceImpl implements CircleService {
 
+    // 圈子人数上限 15 人
     private static final int MAX_MEMBERS = 15;
+    // 邀请码字符集：去掉易混淆的 0/O、1/I/L 等
     private static final String CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
     private final CircleMapper circleMapper;
@@ -39,6 +44,7 @@ public class CircleServiceImpl implements CircleService {
         this.ossService = ossService;
     }
 
+    /** 创建圈子：创建者自动成为圈主（role=1）。 */
     @Override
     @Transactional
     public Long create(CircleCreateRequest req) {
@@ -52,6 +58,7 @@ public class CircleServiceImpl implements CircleService {
         return circle.getId();
     }
 
+    /** 我加入的圈子列表（头像加签）。 */
     @Override
     public List<CircleVO> myCircles() {
         Long me = UserContext.getRequired();
@@ -62,6 +69,7 @@ public class CircleServiceImpl implements CircleService {
         return list;
     }
 
+    /** 圈子详情：仅成员可见，含成员列表。 */
     @Override
     public CircleDetailVO detail(Long circleId) {
         Long me = UserContext.getRequired();
@@ -85,6 +93,7 @@ public class CircleServiceImpl implements CircleService {
         return vo;
     }
 
+    /** 凭邀请码加入：校验邀请码有效、未满员、未重复加入。 */
     @Override
     @Transactional
     public Long join(String code) {
@@ -102,10 +111,12 @@ public class CircleServiceImpl implements CircleService {
         if (circleMemberMapper.countMembers(invite.getCircleId()) >= MAX_MEMBERS) {
             throw new BusinessException("圈子已满 15 人");
         }
+        // 邀请加入者默认为普通成员（role=0），圈主为 role=1
         circleMemberMapper.insert(invite.getCircleId(), me, 0);
         return invite.getCircleId();
     }
 
+    /** 退出圈子：圈主不能退圈，只能解散。 */
     @Override
     public void leave(Long circleId) {
         Long me = UserContext.getRequired();
@@ -119,6 +130,7 @@ public class CircleServiceImpl implements CircleService {
         circleMemberMapper.delete(circleId, me);
     }
 
+    /** 圈主移除成员。 */
     @Override
     public void removeMember(Long circleId, Long userId) {
         Long me = UserContext.getRequired();
@@ -129,6 +141,7 @@ public class CircleServiceImpl implements CircleService {
         circleMemberMapper.delete(circleId, userId);
     }
 
+    /** 解散圈子：级联清理成员、失效邀请码、删除圈子。 */
     @Override
     @Transactional
     public void dissolve(Long circleId) {
@@ -139,6 +152,7 @@ public class CircleServiceImpl implements CircleService {
         circleMapper.delete(circleId);
     }
 
+    /** 生成 8 位邀请码（去掉易混淆字符），供他人凭码加入。 */
     @Override
     public Map<String, String> invite(Long circleId) {
         Long me = UserContext.getRequired();
@@ -152,6 +166,7 @@ public class CircleServiceImpl implements CircleService {
         return Map.of("code", code, "url", "https://wumi.local/join?c=" + code);
     }
 
+    /** 作废该圈子全部未使用的邀请码。 */
     @Override
     public void invalidateInvite(Long circleId) {
         Long me = UserContext.getRequired();

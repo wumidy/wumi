@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
+/** 打卡接口：打卡日历与打卡动态 Feed。 */
 @RestController
 @RequestMapping("/api/checkins")
 public class CheckinController {
@@ -24,11 +25,13 @@ public class CheckinController {
         this.postService = postService;
     }
 
+    /** 查询某年某月打卡日历。入参：year 年份、month 月份；返回当月打卡日列表；需登录。 */
     @GetMapping("/calendar")
     public Result<List<CheckinDayVO>> calendar(@RequestParam int year, @RequestParam int month) {
         return Result.ok(checkinService.calendar(year, month));
     }
 
+    /** 打卡动态 Feed（游标分页）。入参：cursor 游标、limit 数量；返回 Feed；需登录。 */
     @GetMapping
     public Result<FeedVO> list(@RequestParam(required = false) String cursor,
                                @RequestParam(defaultValue = "20") int limit) {

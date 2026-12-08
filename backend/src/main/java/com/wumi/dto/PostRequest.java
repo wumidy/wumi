@@ -5,6 +5,7 @@ import lombok.Data;
 
 import java.util.List;
 
+/** 发布动态请求体 */
 @Data
 public class PostRequest {
 

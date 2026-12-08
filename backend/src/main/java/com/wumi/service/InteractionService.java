@@ -5,6 +5,7 @@ import com.wumi.vo.FeedVO;
 import java.util.List;
 import java.util.Map;
 
+/** 互动服务：点赞、评论、收藏。 */
 public interface InteractionService {
 
     /** 点赞/取消点赞，返回 {liked, likeCount} */

@@ -2,6 +2,7 @@ package com.wumi.vo;
 
 import lombok.Data;
 
+/** 表情包 VO */
 @Data
 public class StickerVO {
     private Long id;

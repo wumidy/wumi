@@ -18,6 +18,7 @@ public class AiEventListener {
 
     private final AiService aiService;
 
+    /** 动态发布后（事务已提交）异步触发，判断是否让 AI 随机评论。 */
     @Async
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onPostPublished(PostPublishedEvent event) {

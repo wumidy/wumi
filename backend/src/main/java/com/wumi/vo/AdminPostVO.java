@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/** 后台帖子列表项 VO */
 @Data
 public class AdminPostVO {
 

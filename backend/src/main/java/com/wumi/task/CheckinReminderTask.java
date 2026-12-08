@@ -10,6 +10,9 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
+/**
+ * 打卡提醒定时任务
+ */
 @Component
 @RequiredArgsConstructor
 public class CheckinReminderTask {

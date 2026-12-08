@@ -5,6 +5,7 @@ import com.wumi.vo.FriendVO;
 
 import java.util.List;
 
+/** 好友服务：好友列表、搜索、申请与处理。 */
 public interface FriendshipService {
 
     /** 好友列表（直接好友 ∪ 圈子成员） */

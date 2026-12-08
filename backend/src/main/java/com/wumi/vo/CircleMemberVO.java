@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/** 圈子成员 VO */
 @Data
 public class CircleMemberVO {
 

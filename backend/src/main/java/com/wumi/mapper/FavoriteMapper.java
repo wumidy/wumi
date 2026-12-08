@@ -9,6 +9,7 @@ import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
+/** 收藏 Mapper：收藏关系与游标分页列表。 */
 @Mapper
 public interface FavoriteMapper {
 
@@ -21,6 +22,7 @@ public interface FavoriteMapper {
     @Select("SELECT COUNT(*) FROM favorites WHERE post_id = #{postId} AND user_id = #{userId}")
     int exists(@Param("postId") Long postId, @Param("userId") Long userId);
 
+    // 我的收藏（按收藏 id 倒序游标分页）
     @Select("SELECT * FROM favorites WHERE user_id = #{userId} AND (#{cursorId} IS NULL OR id < #{cursorId}) ORDER BY id DESC LIMIT #{limit}")
     List<Favorite> findByUser(@Param("userId") Long userId, @Param("cursorId") Long cursorId, @Param("limit") int limit);
 }

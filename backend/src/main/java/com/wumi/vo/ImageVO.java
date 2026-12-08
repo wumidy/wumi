@@ -2,6 +2,7 @@ package com.wumi.vo;
 
 import lombok.Data;
 
+/** 图片上传结果 VO */
 @Data
 public class ImageVO {
 

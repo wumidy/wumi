@@ -16,6 +16,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 
+/**
+ * 用户服务：我的资料、资料编辑、他人主页（好友判定）、修改密码。
+ */
 @Service
 public class UserServiceImpl implements UserService {
 
@@ -32,17 +35,20 @@ public class UserServiceImpl implements UserService {
         this.ossService = ossService;
     }
 
+    /** 当前登录用户信息。 */
     @Override
     public UserVO me() {
         return toUserVO(userMapper.findById(UserContext.getRequired()));
     }
 
+    /** 更新资料：displayName 为空转 null，头像/简介可为空。 */
     @Override
     public void updateProfile(UpdateProfileRequest req) {
         Long userId = UserContext.getRequired();
         userMapper.updateProfile(userId, trimToNull(req.getDisplayName()), req.getAvatar(), req.getBio());
     }
 
+    /** 他人主页：好友判定 = 直接好友 ∪ 圈子成员。 */
     @Override
     public UserHomeVO home(Long userId) {
         User user = userMapper.findById(userId);
@@ -50,6 +56,7 @@ public class UserServiceImpl implements UserService {
             throw new BusinessException("用户不存在");
         }
         Long me = UserContext.getRequired();
+        // 好友判定：直接好友 ∪ 同圈成员（自己不算好友）
         boolean isFriend = !userId.equals(me)
                 && (friendshipMapper.isDirectFriend(me, userId) > 0
                 || circleMemberMapper.hasCommonCircle(me, userId) > 0);
@@ -65,6 +72,7 @@ public class UserServiceImpl implements UserService {
         return vo;
     }
 
+    /** 修改密码：校验旧密码，新密码 6-20 字符，BCrypt 加密。 */
     @Override
     public void changePassword(String oldPassword, String newPassword) {
         Long userId = UserContext.getRequired();

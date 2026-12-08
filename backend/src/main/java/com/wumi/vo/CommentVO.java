@@ -5,6 +5,7 @@ import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** 评论/回应列表项 VO */
 @Data
 public class CommentVO {
 

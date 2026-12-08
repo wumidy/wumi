@@ -24,6 +24,9 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
+/**
+ * AI 助手「哈基弥」服务：聊天解读、手动召唤、动态发布后的随机评论，配合每日限流与安全过滤。
+ */
 @Service
 public class AiServiceImpl implements AiService {
 
@@ -61,11 +64,13 @@ public class AiServiceImpl implements AiService {
         this.restClient = RestClient.builder().requestFactory(factory).build();
     }
 
+    /** 与 AI 聊天：限流后拼装「自己的」动态/打卡上下文，回答总结/解读类问题。 */
     @Override
     public AiChatVO chat(Long userId, String message, Long postId) {
         if (message == null || message.isBlank()) {
             throw new BusinessException("说点什么吧");
         }
+        // 每日聊天限流：超限直接拒绝
         if (aiUsageMapper.countToday(userId, "chat") >= props.getDailyChatLimit()) {
             throw new BusinessException("今天和哈基弥聊得够多啦，明天再来吧");
         }
@@ -75,6 +80,7 @@ public class AiServiceImpl implements AiService {
             if (post == null) {
                 throw new BusinessException("动态不存在");
             }
+            // AI 视野红线：只能分析当前用户自己的帖子，绝不越界看他人数据
             if (!post.getUserId().equals(userId)) {
                 throw new BusinessException("哈基弥只能帮你分析你自己的帖子哦");
             }
@@ -104,8 +110,10 @@ public class AiServiceImpl implements AiService {
         return vo;
     }
 
+    /** 手动召唤：AI 在该用户自己的帖子下生成一条捧场评论。 */
     @Override
     public String summon(Long userId, Long postId) {
+        // 每日召唤限流
         if (aiUsageMapper.countToday(userId, "summon") >= props.getDailySummonLimit()) {
             throw new BusinessException("今天召唤次数用完啦（每天 " + props.getDailySummonLimit() + " 次）");
         }
@@ -113,6 +121,7 @@ public class AiServiceImpl implements AiService {
         if (post == null) {
             throw new BusinessException("动态不存在");
         }
+        // 同样遵守「只管己」红线：只能召唤到自己的帖子
         if (!post.getUserId().equals(userId)) {
             throw new BusinessException("只能召唤哈基弥到你自己的帖子下");
         }
@@ -122,11 +131,14 @@ public class AiServiceImpl implements AiService {
         return comment;
     }
 
+    /** 发布事件后的随机评论入口：30% 概率 + 全局每日上限双重控制。 */
     @Override
     public void maybeAutoComment(Long postId) {
+        // 30% 概率触发，避免每条动态都有 AI 评论造成打扰
         if (ThreadLocalRandom.current().nextInt(100) >= 30) {
             return;
         }
+        // 全局每日主动评论上限，防止刷屏
         if (aiUsageMapper.countTodayAuto() >= props.getDailyAutoLimit()) {
             return;
         }
@@ -149,6 +161,7 @@ public class AiServiceImpl implements AiService {
         comment.setUserId(null);
         comment.setContent(c.isEmpty() ? "～" : c);
         comment.setStickerId(null);
+        // is_ai=1 标记为 AI 回应，详情页据此显示「哈基弥 (AI)」
         comment.setIsAi(1);
         commentMapper.insert(comment);
         postMapper.incrCommentCount(postId, 1);

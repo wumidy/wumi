@@ -11,6 +11,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 
+/**
+ * 表情包服务：上传（待审核）、全站已通过列表与我的表情包。
+ */
 @Service
 public class StickerServiceImpl implements StickerService {
 
@@ -22,6 +25,7 @@ public class StickerServiceImpl implements StickerService {
         this.ossService = ossService;
     }
 
+    /** 上传表情包：默认待审核（status=0），标签最多 20 字。 */
     @Override
     public Long upload(String url, String tag) {
         Long userId = UserContext.getRequired();
@@ -42,11 +46,13 @@ public class StickerServiceImpl implements StickerService {
         return sticker.getId();
     }
 
+    /** 全站已通过审核的表情包列表（按使用次数排序）。 */
     @Override
     public List<StickerVO> list() {
         return stickerMapper.findApproved().stream().map(this::toVO).toList();
     }
 
+    /** 我上传的表情包（含所有审核状态）。 */
     @Override
     public List<StickerVO> mine() {
         Long userId = UserContext.getRequired();

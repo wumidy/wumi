@@ -2,6 +2,7 @@ package com.wumi.vo;
 
 import lombok.Data;
 
+/** #引用帖子卡片 VO */
 @Data
 public class QuotedPostVO {
     private Long id;         // 原帖ID

@@ -20,6 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * 好友服务：好友列表（直接好友 ∪ 圈子成员）、搜索、申请与处理、删除好友。
+ */
 @Service
 public class FriendshipServiceImpl implements FriendshipService {
 
@@ -41,6 +44,7 @@ public class FriendshipServiceImpl implements FriendshipService {
         this.notificationService = notificationService;
     }
 
+    /** 好友列表：直接好友与圈子成员合并去重（好友 = 直接好友 ∪ 圈子成员）。 */
     @Override
     public List<FriendVO> friends() {
         Long userId = UserContext.getRequired();
@@ -62,6 +66,7 @@ public class FriendshipServiceImpl implements FriendshipService {
         return new ArrayList<>(map.values());
     }
 
+    /** 按用户名搜索用户（用于加好友），排除自己。 */
     @Override
     public List<FriendVO> search(String keyword) {
         if (keyword == null || keyword.trim().isEmpty()) {
@@ -75,6 +80,7 @@ public class FriendshipServiceImpl implements FriendshipService {
         return list;
     }
 
+    /** 发送好友申请：校验非自己、用户存在、非好友、无待处理申请。 */
     @Override
     public void apply(Long userId) {
         Long me = UserContext.getRequired();
@@ -97,6 +103,7 @@ public class FriendshipServiceImpl implements FriendshipService {
         notificationService.notifyFriendRequest(userId, me);
     }
 
+    /** 我收到的好友申请列表。 */
     @Override
     public List<ApplyVO> applies() {
         Long me = UserContext.getRequired();
@@ -107,6 +114,7 @@ public class FriendshipServiceImpl implements FriendshipService {
         return list;
     }
 
+    /** 处理好友申请：同意时写入无向好友关系（小 id 在前），拒绝/忽略仅改状态。 */
     @Override
     @Transactional
     public void handle(Long requestId, String action) {
@@ -119,6 +127,7 @@ public class FriendshipServiceImpl implements FriendshipService {
             throw new BusinessException("无权处理该申请");
         }
         if ("agree".equals(action)) {
+            // 好友关系存为无向边：小 id 在前，保证唯一、便于双向查询
             long a = Math.min(req.getFromUser(), req.getToUser());
             long b = Math.max(req.getFromUser(), req.getToUser());
             friendshipMapper.insert(a, b);
@@ -134,6 +143,7 @@ public class FriendshipServiceImpl implements FriendshipService {
         }
     }
 
+    /** 删除好友关系。 */
     @Override
     public void deleteFriend(Long friendId) {
         Long me = UserContext.getRequired();

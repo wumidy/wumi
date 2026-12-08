@@ -2,6 +2,7 @@ package com.wumi.dto;
 
 import lombok.Data;
 
+/** AI 哈基弥聊天请求体 */
 @Data
 public class AiChatRequest {
 

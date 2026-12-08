@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
+/** 动态 Mapper：动态 CRUD 与各视图的可见性/游标分页查询。 */
 @Mapper
 public interface PostMapper {
 
@@ -42,9 +43,11 @@ public interface PostMapper {
     @Select("SELECT * FROM posts WHERE id = #{id}")
     Post findById(Long id);
 
+    // 广场视图：全部可见性=3 的动态（首屏无游标）
     @Select("SELECT * FROM posts WHERE visibility = 3 ORDER BY create_time DESC, id DESC LIMIT #{limit}")
     List<Post> findSquare(@Param("limit") int limit);
 
+    // 广场视图游标分页：按(创建时间,id)复合游标取更早数据，避免 offset 深分页
     @Select("SELECT * FROM posts WHERE visibility = 3 AND (create_time < #{cursorTime} OR (create_time = #{cursorTime} AND id < #{cursorId})) ORDER BY create_time DESC, id DESC LIMIT #{limit}")
     List<Post> findSquareBefore(@Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
 
@@ -144,6 +147,7 @@ public interface PostMapper {
     @Update("UPDATE posts SET comment_count = comment_count + #{delta} WHERE id = #{id}")
     int incrCommentCount(@Param("id") Long id, @Param("delta") int delta);
 
+    // 后台动态列表：联查作者显示名
     @Select("SELECT p.id, p.content, p.create_time, COALESCE(u.display_name, u.username) AS author FROM posts p LEFT JOIN users u ON p.user_id = u.id ORDER BY p.create_time DESC, p.id DESC")
     List<AdminPostVO> findAllPosts();
 }

@@ -30,6 +30,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * 互动服务：点赞、回应（文本/表情包/@提及）、收藏及其列表。
+ */
 @Service
 public class InteractionServiceImpl implements InteractionService {
 
@@ -65,6 +68,7 @@ public class InteractionServiceImpl implements InteractionService {
         this.stickerMapper = stickerMapper;
     }
 
+    /** 点赞/取消点赞：切换后同步更新动态点赞计数，点赞时发通知。 */
     @Override
     @Transactional
     public Map<String, Object> toggleLike(Long postId) {
@@ -82,6 +86,7 @@ public class InteractionServiceImpl implements InteractionService {
         }
     }
 
+    /** 发表回应：文本与表情包至少一项；表情包审核态校验；含 @提及处理。 */
     @Override
     @Transactional
     public Long comment(Long postId, String content, Long stickerId, List<Long> mentions) {
@@ -99,6 +104,7 @@ public class InteractionServiceImpl implements InteractionService {
             if (sticker == null) {
                 throw new BusinessException("表情包不存在");
             }
+            // 表情包审核态：2 驳回不可用；0 待审核仅上传者本人可用
             if (sticker.getStatus() != null && sticker.getStatus() == 2) {
                 throw new BusinessException("表情包已驳回");
             }
@@ -153,6 +159,7 @@ public class InteractionServiceImpl implements InteractionService {
         }
     }
 
+    /** 删除自己的回应并回退计数。 */
     @Override
     @Transactional
     public void deleteComment(Long commentId) {
@@ -168,6 +175,7 @@ public class InteractionServiceImpl implements InteractionService {
         postMapper.incrCommentCount(comment.getPostId(), -1);
     }
 
+    /** 收藏/取消收藏（公告不可收藏）。 */
     @Override
     @Transactional
     public Map<String, Object> toggleFavorite(Long postId) {
@@ -185,6 +193,7 @@ public class InteractionServiceImpl implements InteractionService {
         }
     }
 
+    /** 我的收藏列表（按收藏 id 倒序游标分页）。 */
     @Override
     public FeedVO favorites(Long cursorId, int limit) {
         Long userId = UserContext.getRequired();

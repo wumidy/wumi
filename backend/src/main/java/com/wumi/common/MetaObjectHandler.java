@@ -24,6 +24,7 @@ import java.util.Properties;
 @Component
 public class MetaObjectHandler implements Interceptor {
 
+    /** 拦截 Executor.update，对非 Map/Collection 的实体参数填充公共字段 */
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
         MappedStatement ms = (MappedStatement) invocation.getArgs()[0];
@@ -34,6 +35,7 @@ public class MetaObjectHandler implements Interceptor {
         return invocation.proceed();
     }
 
+    /** 根据 SQL 类型填充 createTime/updateTime */
     private void fill(Object obj, SqlCommandType type) {
         LocalDateTime now = LocalDateTime.now();
         try {
@@ -48,6 +50,7 @@ public class MetaObjectHandler implements Interceptor {
         }
     }
 
+    /** 字段不存在或已赋值则跳过，否则写入当前时间 */
     private void setIfAbsent(Object obj, String fieldName, LocalDateTime value) throws Exception {
         Field f = findField(obj.getClass(), fieldName);
         if (f == null) {
@@ -59,6 +62,7 @@ public class MetaObjectHandler implements Interceptor {
         }
     }
 
+    /** 沿继承链向上查找字段 */
     private Field findField(Class<?> clazz, String name) {
         while (clazz != null) {
             try {

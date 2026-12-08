@@ -4,6 +4,7 @@ import lombok.Data;
 
 import java.util.List;
 
+/** 圈子详情 VO */
 @Data
 public class CircleDetailVO {
 

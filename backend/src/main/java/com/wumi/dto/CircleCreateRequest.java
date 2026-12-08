@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+/** 创建圈子请求体 */
 @Data
 public class CircleCreateRequest {
 

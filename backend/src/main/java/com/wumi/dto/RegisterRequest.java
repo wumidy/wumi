@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
 
+/** 注册请求体 */
 @Data
 public class RegisterRequest {
 
@@ -25,5 +26,5 @@ public class RegisterRequest {
     private String email;
 
     @NotBlank(message = "请回答验证题")
-    private String quiz;
+    private String quiz; // 验证题答案
 }
