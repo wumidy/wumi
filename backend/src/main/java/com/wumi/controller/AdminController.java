@@ -1,5 +1,7 @@
 package com.wumi.controller;
 
+import com.wumi.dto.AdminContentQuery;
+
 import com.wumi.common.Result;
 import com.wumi.service.AdminService;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -69,9 +71,8 @@ public class AdminController {
 
     /** 分页查询动态列表（管理视角）。入参：pageNum 页码、pageSize 每页数量；返回分页数据；需管理员登录。 */
     @GetMapping("/posts")
-    public Result<Map<String, Object>> posts(@RequestParam(defaultValue = "1") int pageNum,
-                                             @RequestParam(defaultValue = "20") int pageSize) {
-        return Result.ok(adminService.posts(pageNum, pageSize));
+    public Result<Map<String, Object>> posts(AdminContentQuery query) {
+        return Result.ok(adminService.posts(query));
     }
 
     /** 删除指定动态（管理端硬删除）。入参：id 动态ID；返回空；需管理员登录。 */

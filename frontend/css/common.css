@@ -1,19 +1,42 @@
-/* wumi 前端公共变量（三页取并集 + 别名兼容） */
-:root{
-  --bg:#f4f5f7;
-  --side:#ffffff;
-  --side-2:#f7f8fa;
-  --card:#ffffff;
-  --line:#e6e8ec;
-  --text:#1f2329;
-  --t2:#646a73;
-  --t3:#9aa0a6;
-  --text-2:#646a73;   /* login 用，同值别名 */
-  --text-3:#9aa0a6;   /* login 用，同值别名 */
-  --primary:#5b7cfa;
-  --primary-weak:#eef2ff;
-  --danger:#e5484d;
-  --ok:#30a46c;
-  --warn:#f5a524;
-  --radius:14px;
+:root {
+  --bg:#f4f7fc;
+  --side:#fff;
+  --side-2:#f5f8fd;
+  --card:#fff;
+  --line:#e3e9f2;
+  --text:#162642;
+  --t2:#51627b;
+  --t3:#687992;
+  --text-2:var(--t2);
+  --text-3:var(--t3);
+  --primary:#345fdb;
+  --primary-weak:#eaf1ff;
+  --danger:#c5374b;
+  --ok:#117857;
+  --warn:#a75b06;
+  --radius:18px;
+  --shadow:0 3px 6px #233c6903, 0 8px 24px #233c6906;
+  --font:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+}
+* {box-sizing:border-box;margin:0;padding:0;}
+body {font-family:var(--font);color:var(--text);background:var(--bg);-webkit-font-smoothing:antialiased;}
+button,input,select,textarea {font:inherit;color:inherit;min-width:0;accent-color:var(--primary);}
+button {background:none;border:0;cursor:pointer;}
+input::placeholder,textarea::placeholder {color:#8492a8;}
+button,[onclick],input,textarea,select { -webkit-tap-highlight-color:transparent; }
+button,input,textarea,select {transition:background-color .16s,color .16s,box-shadow .16s,border-color .16s,transform .16s;}
+:focus-visible {outline:3px solid #628fff88;outline-offset:3px;}
+body :is(input:not([type=checkbox],[type=radio]),textarea,select,.rich-editor):focus {
+  border-color:var(--primary);box-shadow:0 0 0 3px #3768ee18;outline:none;
+}
+::selection {background:#d6e6ff;color:#132e67;}
+* {scrollbar-width:thin;scrollbar-color:#cdd8e9 transparent;}
+.wordmark {display:inline-flex;align-items:center;gap:10px;font:bold 30px/1 "Trebuchet MS",sans-serif;letter-spacing:-1.6px;color:#173971;}
+.wordmark::before {content:"";width:1.25em;height:1.25em;background:url(../assets/wumi.svg) center/contain no-repeat;}
+.icon {display:inline-block;vertical-align:middle;width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+body .btn:hover {filter:brightness(.95);}
+body .btn.ghost:hover {background:var(--side-2);color:var(--primary);border-color:#c7d6f1;filter:none;}
+body .btn:active {transform:translateY(1px);}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {transition-duration:0s!important;animation-duration:0s!important;scroll-behavior:auto!important;}
 }

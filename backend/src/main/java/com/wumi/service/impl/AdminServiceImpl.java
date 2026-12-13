@@ -1,5 +1,7 @@
 package com.wumi.service.impl;
 
+import com.wumi.dto.AdminContentQuery;
+
 import com.github.pagehelper.PageHelper;
 import com.github.pagehelper.PageInfo;
 import com.wumi.common.BusinessException;
@@ -108,10 +110,13 @@ public class AdminServiceImpl implements AdminService {
 
     /** 分页查询全部动态（含作者名，供后台列表）。 */
     @Override
-    public Map<String, Object> posts(int pageNum, int pageSize) {
+    public Map<String, Object> posts(AdminContentQuery query) {
         checkAdmin();
-        PageHelper.startPage(pageNum, pageSize);
-        List<AdminPostVO> list = postMapper.findAllPosts();
+        PageHelper.startPage(Math.max(1, query.getPageNum()), Math.max(1, Math.min(100, query.getPageSize())));
+        List<AdminPostVO> list = postMapper.findAllPosts(query);
+        for (AdminPostVO item : list) {
+            if (!postService.canView(item.getPostId())) item.setContent(null);
+        }
         PageInfo<AdminPostVO> page = new PageInfo<>(list);
         return Map.of("total", page.getTotal(), "list", list);
     }

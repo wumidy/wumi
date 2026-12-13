@@ -3,6 +3,7 @@ package com.wumi.service.impl;
 import com.wumi.common.BusinessException;
 import com.wumi.dto.LoginRequest;
 import com.wumi.dto.RegisterRequest;
+import org.springframework.web.multipart.MultipartFile;
 import com.wumi.entity.User;
 import com.wumi.mapper.UserMapper;
 import com.wumi.service.AuthService;
@@ -38,7 +39,7 @@ public class AuthServiceImpl implements AuthService {
 
     /** 注册提交：验证题校验 + 用户名/邮箱唯一性，密码 BCrypt 加密，初始状态待审核。 */
     @Override
-    public void register(RegisterRequest req) {
+    public void register(RegisterRequest req, MultipartFile avatar) {
         if (!QUIZ_ANSWERS.contains(req.getQuiz())) {
             throw new BusinessException("验证题回答错误，无法提交申请");
         }
@@ -58,7 +59,14 @@ public class AuthServiceImpl implements AuthService {
         user.setStatus(0);
         user.setIsAdmin(0);
         user.setLoginFailCount(0);
-        userMapper.insert(user);
+        String key = avatar == null ? null : ossService.uploadAvatar(avatar).get("key");
+        user.setAvatar(key);
+        try {
+            userMapper.insert(user);
+        } catch (RuntimeException e) {
+            if (key != null) ossService.deleteObject(key);
+            throw e;
+        }
     }
 
     /** 登录：校验密码，失败累计 5 次锁定 10 分钟，成功后签发 JWT。 */

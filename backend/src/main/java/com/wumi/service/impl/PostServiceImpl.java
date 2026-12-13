@@ -5,6 +5,10 @@ import com.wumi.common.PostPublishedEvent;
 import com.wumi.common.UserContext;
 import com.wumi.dto.PostImageRequest;
 import com.wumi.dto.PostRequest;
+import com.wumi.dto.VideoLink;
+import com.wumi.mapper.PostCleanupMapper;
+import com.wumi.mapper.NotificationMapper;
+import com.wumi.mapper.FavoriteMapper;
 import com.wumi.entity.Post;
 import com.wumi.entity.PostMedia;
 import com.wumi.entity.User;
@@ -34,6 +38,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
 
+import java.net.URI;
+import java.util.Map;
+import java.util.HashMap;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -64,6 +73,9 @@ public class PostServiceImpl implements PostService {
     private final UserMapper userMapper;
     private final OssService ossService;
     private final LikeMapper likeMapper;
+    private final FavoriteMapper favoriteMapper;
+    private final PostCleanupMapper cleanup;
+    private final NotificationMapper notifications;
     private final CommentMapper commentMapper;
     private final FriendshipMapper friendshipMapper;
     private final CircleMemberMapper circleMemberMapper;
@@ -78,12 +90,16 @@ public class PostServiceImpl implements PostService {
                            FriendshipMapper friendshipMapper, CircleMemberMapper circleMemberMapper,
                            PostCircleMapper postCircleMapper, MentionMapper mentionMapper,
                            QuoteMapper quoteMapper, NotificationService notificationService,
+                           FavoriteMapper favoriteMapper, PostCleanupMapper cleanup, NotificationMapper notifications,
                            ApplicationEventPublisher applicationEventPublisher) {
         this.postMapper = postMapper;
         this.postMediaMapper = postMediaMapper;
         this.userMapper = userMapper;
         this.ossService = ossService;
         this.likeMapper = likeMapper;
+        this.favoriteMapper = favoriteMapper;
+        this.cleanup = cleanup;
+        this.notifications = notifications;
         this.commentMapper = commentMapper;
         this.friendshipMapper = friendshipMapper;
         this.circleMemberMapper = circleMemberMapper;
@@ -100,13 +116,6 @@ public class PostServiceImpl implements PostService {
     public PublishResultVO publish(PostRequest req) {
         Long userId = UserContext.getRequired();
         String content = normalizeContent(req.getContent());
-        List<PostImageRequest> images = req.getImages() == null ? List.of() : req.getImages();
-        if (content == null && images.isEmpty()) {
-            throw new BusinessException("正文和图片不能同时为空");
-        }
-        if (images.size() > MAX_IMAGES) {
-            throw new BusinessException("图片最多 9 张");
-        }
         int visibility = req.getVisibility() == null ? 3 : req.getVisibility();
         if (visibility < 0 || visibility > 3) {
             throw new BusinessException("可见性不合法");
@@ -121,6 +130,7 @@ public class PostServiceImpl implements PostService {
             visibility = 3;
         }
         List<Long> circleIds = validateCircles(visibility, req.getCircleIds(), userId);
+        List<PostMedia> media = prepareMedia(req, content, List.of(), featured, announcement, userId);
         int type = req.getType() == null ? 0 : req.getType();
         Post post = new Post();
         post.setUserId(userId);
@@ -129,7 +139,7 @@ public class PostServiceImpl implements PostService {
         post.setVisibility(visibility);
         post.setIsFeatured(featured ? 1 : 0);
         post.setIsAnnouncement(announcement ? 1 : 0);
-        post.setImageCount(images.size());
+        post.setImageCount(imageCount(media));
         post.setLikeCount(0);
         post.setCommentCount(0);
         post.setIsEdited(0);
@@ -142,7 +152,8 @@ public class PostServiceImpl implements PostService {
             }
         }
         postMapper.insert(post);
-        saveMedia(post.getId(), images);
+        if (announcement) notifications.announce(userId, post.getId());
+        saveMedia(post.getId(), media);
         saveCircles(post.getId(), circleIds);
         processMentions(post, userId, req.getMentions());
         processQuotes(post, userId, req.getQuotes());
@@ -278,7 +289,7 @@ public class PostServiceImpl implements PostService {
     @Transactional
     public void update(Long postId, PostRequest req) {
         Long userId = UserContext.getRequired();
-        Post post = postMapper.findById(postId);
+        Post post = postMapper.lockById(postId);
         if (post == null) {
             throw new BusinessException("动态不存在");
         }
@@ -286,14 +297,7 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException("只能编辑自己的动态");
         }
         String content = normalizeContent(req.getContent());
-        List<PostImageRequest> images = req.getImages() == null ? List.of() : req.getImages();
-        if (content == null && images.isEmpty()) {
-            throw new BusinessException("正文和图片不能同时为空");
-        }
-        if (images.size() > MAX_IMAGES) {
-            throw new BusinessException("图片最多 9 张");
-        }
-        int visibility = req.getVisibility() == null ? 3 : req.getVisibility();
+        int visibility = req.getVisibility() == null ? post.getVisibility() : req.getVisibility();
         if (visibility < 0 || visibility > 3) {
             throw new BusinessException("可见性不合法");
         }
@@ -306,16 +310,52 @@ public class PostServiceImpl implements PostService {
         if (featured || announcement) {
             visibility = 3;
         }
-        List<Long> circleIds = validateCircles(visibility, req.getCircleIds(), userId);
+        List<Long> requestedCircles = req.getCircleIds();
+        if (visibility == 2 && requestedCircles == null) requestedCircles = postCircleMapper.findCircleIds(postId);
+        List<Long> circleIds = validateCircles(visibility, requestedCircles, userId);
         List<PostMedia> oldMedia = postMediaMapper.findByPostId(postId);
-        for (PostMedia m : oldMedia) {
-            ossService.deleteObject(m.getUrl());
+        List<PostMedia> media = prepareMedia(req, content, oldMedia, featured, announcement, userId);
+        if (req.getImages() != null || req.getVideos() != null) {
+            postMediaMapper.deleteByPostId(postId);
+            saveMedia(postId, media);
+            deleteRemovedImages(oldMedia, media);
         }
-        postMediaMapper.deleteByPostId(postId);
-        saveMedia(postId, images);
         postCircleMapper.deleteByPostId(postId);
         saveCircles(postId, circleIds);
-        postMapper.update(postId, content, visibility, images.size(), featured ? 1 : 0, announcement ? 1 : 0);
+        postMapper.update(postId, content, visibility, imageCount(media), featured ? 1 : 0, announcement ? 1 : 0);
+        if (announcement) {
+            cleanup.clearFavorites(postId);
+            if (post.getIsAnnouncement() == 0) notifications.announce(userId, postId);
+        } else if (post.getIsAnnouncement() == 1) {
+            cleanup.clearAnnouncements(postId);
+        }
+        if (visibility != 3) {
+            post.setVisibility(visibility);
+            pruneInteractions(post);
+        }
+    }
+
+    private void pruneInteractions(Post post) {
+        Long id = post.getId();
+        boolean removedLike = false;
+        for (Long user : cleanup.participants(id)) {
+            if (canView(post, user)) continue;
+            removedLike |= likeMapper.delete(id, user) > 0;
+            favoriteMapper.delete(id, user);
+            cleanup.removeComments(id, user);
+            cleanup.removeNotices(id, user);
+        }
+        cleanup.recount(id);
+        if (!removedLike) return;
+        List<Long> actors = cleanup.otherLikes(id, post.getUserId());
+        Long notice = actors.isEmpty() ? null : cleanup.latestLikeNotice(id);
+        cleanup.clearLikes(id, notice);
+        if (notice != null) {
+            User actor = userMapper.findById(actors.get(0));
+            String name = actor == null ? "用户" : actor.getUsername();
+            String count = actors.size() == 1 ? "" : " 等 " + actors.size() + " 人";
+            cleanup.reviseLike(notice, actors.get(0), name + count + "赞了你的动态");
+        }
     }
 
     /** 删除自己的动态（硬删除，级联删除媒体/圈子关联与 OSS 图片）。 */
@@ -323,7 +363,7 @@ public class PostServiceImpl implements PostService {
     @Transactional
     public void delete(Long postId) {
         Long userId = UserContext.getRequired();
-        Post post = postMapper.findById(postId);
+        Post post = postMapper.lockById(postId);
         if (post == null) {
             throw new BusinessException("动态不存在");
         }
@@ -337,7 +377,7 @@ public class PostServiceImpl implements PostService {
     @Override
     @Transactional
     public void adminDelete(Long postId) {
-        if (postMapper.findById(postId) == null) {
+        if (postMapper.lockById(postId) == null) {
             throw new BusinessException("动态不存在");
         }
         deletePostInternal(postId);
@@ -345,11 +385,15 @@ public class PostServiceImpl implements PostService {
 
     private void deletePostInternal(Long postId) {
         List<PostMedia> media = postMediaMapper.findByPostId(postId);
-        for (PostMedia m : media) {
-            ossService.deleteObject(m.getUrl());
-        }
         postMediaMapper.deleteByPostId(postId);
+        deleteRemovedImages(media, List.of());
         postCircleMapper.deleteByPostId(postId);
+        cleanup.clearNotifications(postId);
+        cleanup.clearFavorites(postId);
+        cleanup.clearPostLikes(postId);
+        cleanup.clearMentions(postId);
+        cleanup.clearQuotes(postId);
+        cleanup.clearComments(postId);
         postMapper.delete(postId);
     }
 
@@ -479,7 +523,7 @@ public class PostServiceImpl implements PostService {
     @Override
     public PostVO getPostVO(Long postId) {
         Post post = postMapper.findById(postId);
-        return post == null ? null : toPostVO(post);
+        return post == null || !canView(post, UserContext.getRequired()) ? null : toPostVO(post);
     }
 
     /** 取消精品标志（仅管理员）。 */
@@ -494,6 +538,7 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException("动态不存在");
         }
         postMapper.clearFeatured(postId);
+        postMediaMapper.deleteVideos(postId);
     }
 
     /** 取消公告标志（仅管理员）。 */
@@ -508,6 +553,7 @@ public class PostServiceImpl implements PostService {
             throw new BusinessException("动态不存在");
         }
         postMapper.clearAnnouncement(postId);
+        cleanup.clearAnnouncements(postId);
     }
 
     private boolean isAdmin(Long userId) {
@@ -585,6 +631,9 @@ public class PostServiceImpl implements PostService {
         vo.setContent(post.getContent());
         vo.setVisibility(post.getVisibility());
         vo.setImageCount(post.getImageCount());
+        Long viewer = UserContext.getRequired();
+        vo.setLiked(likeMapper.exists(post.getId(), viewer) > 0);
+        vo.setFavorited(favoriteMapper.exists(post.getId(), viewer) > 0);
         vo.setLikeCount(post.getLikeCount());
         vo.setCommentCount(post.getCommentCount());
         vo.setIsFeatured(post.getIsFeatured());
@@ -601,32 +650,124 @@ public class PostServiceImpl implements PostService {
         }
         vo.setCreateTime(post.getCreateTime());
         List<PostMedia> media = postMediaMapper.findByPostId(post.getId());
+        List<VideoLink> videos = new ArrayList<>();
         List<PostImageVO> imgs = new ArrayList<>();
         for (PostMedia m : media) {
+            if (m.getType() == 1) {
+                videos.add(new VideoLink(m.getUrl()));
+                continue;
+            }
             PostImageVO img = new PostImageVO();
             img.setUrl(ossService.signUrl(m.getUrl()));
             img.setThumbUrl(ossService.signUrl(m.getThumbUrl()));
             img.setKey(m.getUrl());
             imgs.add(img);
         }
+        vo.setVideos(videos);
         vo.setImages(imgs);
         return vo;
     }
 
-    private void saveMedia(Long postId, List<PostImageRequest> images) {
-        int order = 0;
-        for (PostImageRequest img : images) {
-            if (img.getKey() == null || img.getKey().isEmpty()) {
-                continue;
+    private int imageCount(List<PostMedia> media) {
+        return (int) media.stream().filter(m -> m.getType() == 0).count();
+    }
+
+    private List<PostMedia> prepareMedia(PostRequest req, String content, List<PostMedia> previous, boolean featured,
+                                         boolean announcement, Long userId) {
+        Map<String, PostMedia> existing = new HashMap<>();
+        List<PostMedia> result = new ArrayList<>();
+        List<VideoLink> videos = new ArrayList<>();
+        for (PostMedia item : previous) {
+            if (item.getType() == 0) {
+                existing.put(item.getUrl(), item);
+                if (req.getImages() == null) result.add(item);
+            } else if (req.getVideos() == null) {
+                videos.add(new VideoLink(item.getUrl()));
             }
-            PostMedia media = new PostMedia();
-            media.setPostId(postId);
-            media.setType(0);
-            media.setUrl(img.getKey());
-            media.setThumbUrl(img.getKey());
-            media.setSortOrder(order++);
-            postMediaMapper.insert(media);
         }
+        boolean extended = featured && !announcement;
+        int limit = extended ? 30 : MAX_IMAGES;
+        if (req.getImages() != null) {
+            Set<String> keys = new LinkedHashSet<>();
+            for (PostImageRequest image : req.getImages()) {
+                String key = image == null ? null : image.getKey();
+                if (key == null || !keys.add(key)) throw new BusinessException("图片无效或重复");
+                PostMedia item = existing.get(key);
+                if (item == null) {
+                    if (!key.matches("post/" + userId + "/[a-f0-9]{32}[.](jpg|jpeg|png|webp|gif)")) {
+                        throw new BusinessException("请重新上传图片");
+                    }
+                    item = new PostMedia();
+                    item.setType(0);
+                    item.setUrl(key);
+                    item.setThumbUrl(key);
+                }
+                result.add(item);
+            }
+        }
+        // 取消精品后原有图片仍可保留，但不能再增加超限图片。
+        if (result.size() > limit && (announcement || result.stream().anyMatch(m -> !existing.containsKey(m.getUrl())))) {
+            throw new BusinessException("图片最多 " + limit + " 张");
+        }
+        if (content == null && result.isEmpty()) {
+            throw new BusinessException("正文和图片不能同时为空");
+        }
+        if (req.getVideos() != null) videos.addAll(req.getVideos());
+        if (!extended && !videos.isEmpty()) throw new BusinessException("仅非公告的精品动态可添加视频");
+        if (videos.size() > 5) throw new BusinessException("视频最多 5 个");
+        for (VideoLink video : videos) {
+            String url = video == null ? null : video.url();
+            if (!validVideo(url)) throw new BusinessException("请输入有效的 B 站或 YouTube HTTPS 链接");
+            PostMedia item = new PostMedia();
+            item.setType(1);
+            item.setUrl(url);
+            result.add(item);
+        }
+        return result;
+    }
+
+    private boolean validVideo(String url) {
+        if (url == null || url.length() > 500) return false;
+        try {
+            URI uri = URI.create(url);
+            String host = uri.getHost();
+            return "https".equalsIgnoreCase(uri.getScheme()) && host != null && uri.getUserInfo() == null
+                    && host.toLowerCase(java.util.Locale.ROOT).matches("([a-z0-9-]+[.])*(bilibili[.]com|youtube[.]com)|youtu[.]be|b23[.]tv");
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private void saveMedia(Long postId, List<PostMedia> media) {
+        int order = 0;
+        for (PostMedia item : media) {
+            item.setPostId(postId);
+            item.setSortOrder(order++);
+            postMediaMapper.insert(item);
+        }
+    }
+
+    private Set<String> imageKeys(List<PostMedia> media) {
+        Set<String> keys = new LinkedHashSet<>();
+        for (PostMedia item : media) {
+            if (item.getType() != 0) continue;
+            keys.add(item.getUrl());
+            if (item.getThumbUrl() != null) keys.add(item.getThumbUrl());
+        }
+        return keys;
+    }
+
+    private void deleteRemovedImages(List<PostMedia> previous, List<PostMedia> retained) {
+        Set<String> removed = imageKeys(previous);
+        removed.removeAll(imageKeys(retained));
+        removed.removeIf(key -> postMediaMapper.referencesKey(key) > 0);
+        if (removed.isEmpty()) return;
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                removed.forEach(ossService::deleteObject);
+            }
+        });
     }
 
     private String normalizeContent(String rawContent) {

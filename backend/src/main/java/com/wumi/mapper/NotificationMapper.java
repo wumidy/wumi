@@ -45,4 +45,11 @@ public interface NotificationMapper {
     // 好友申请处理后标记相关申请通知已读
     @Update("UPDATE notifications SET is_read = 1 WHERE user_id = #{userId} AND type = 'friend_request' AND actor_id = #{actorId} AND is_read = 0")
     int markFriendRequestRead(@Param("userId") Long userId, @Param("actorId") Long actorId);
+
+    @Insert("""
+        INSERT INTO notifications(user_id, type, actor_id, post_id, content, is_read, create_time)
+        SELECT id, 'announcement', #{author}, #{postId}, '广场有新公告', 0, NOW()
+        FROM users WHERE status=1 AND id != #{author}
+        """)
+    void announce(@Param("author") Long author, @Param("postId") Long postId);
 }

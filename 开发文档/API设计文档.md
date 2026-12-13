@@ -37,11 +37,11 @@
 
 **1. POST /api/auth/register — 注册申请**
 - 说明：申请制注册，提交后进入「待审核」；验证题手动输入，答案三者任一（雾弥/雾弥东隅/雾弥雾）。
-- Body：`{ username, password, email, avatar?, quiz }`
+- Body：`{ username, password, email, displayName?, quiz }`。有头像时改为 `multipart/form-data` 表单，文本字段同上，文件字段 `avatar`（jpg/jpeg/png/webp，≤2 MB），验证通过后上传。
 - 响应：`data = null`
 
 **2. POST /api/auth/login — 登录**
-- 说明：仅「已启用」账号可登录；失败 5 次锁 10 分钟；「记住我」7 天。
+- 说明：仅「已启用」账号可登录；失败 5 次锁 10 分钟；勾选「记住我」保留 7 天，未勾选仅在当前浏览器会话内保留。
 - Body：`{ username, password, remember }`
 - 响应：`data = { token, user }`
 
@@ -68,11 +68,11 @@
 **7. POST /api/upload/image — 上传图片**
 - 说明：OSS 后端中转；动态图 ≤15MB、jpg/jpeg/png/webp/gif。
 - Body：`multipart/form-data` 的 file
-- 响应：`data = { url, thumbUrl }`
+- 响应：`data = { key, url, thumbUrl }`
 
 **8. POST /api/upload/avatar — 上传头像**
-- 说明：头像 ≤2MB、jpg/jpeg/png/webp；公开访问。
-- 响应：`data = { url }`
+- 说明：头像 ≤2MB、jpg/jpeg/png/webp。文件字段为 `file`。
+- 响应：`data = { key, url }`
 
 ### 3.4 好友
 
@@ -142,7 +142,8 @@
 
 **24. POST /api/posts — 发布动态**
 - 说明：富文本 + 图片 + 可见性；支持打卡类型、精品/公告标志、@提及、#引用。
-- Body：`{ content, visibility, type?, theme?, finish?, images:[{url, thumbUrl, positionInBody?}], videos:[{url}], circleIds?, mentions:[userId], quotes:[postId], featured?, announcement? }`
+- Body：`{ content, visibility, type?, theme?, finish?, images:[{key}], videos:[{url}], circleIds?, mentions:[userId], quotes:[postId], featured?, announcement? }`
+- 图片使用上传接口返回的 key。普通或公告最多 9 张且不允许视频，纯精品最多 30 张和 5 个 B 站或 YouTube HTTPS 外链。编辑时提交要保留的图片，省略媒体字段表示沿用原值。
 - 说明：`circleIds` 仅 visibility=2 时传；`featured/announcement` 仅管理员可勾选，且要求 visibility=3。
 - @提及：`mentions` 传被 @ 用户 ID（禁止 @ 自己、仅限好友，非好友报错）；@ 不赋予查看权限——被 @ 用户有权查看则发 `mention` 通知，无权则双方各发 `mention_denied` 通知。
 - #引用：`quotes` 传被引用帖子 ID；发帖人需有权看原帖（否则报错）；查看者无权看原帖时引用卡片只显示「无权查看」，连摘要都不泄露（可见性交集实时鉴权）。
@@ -160,12 +161,12 @@
 
 **27. GET /api/posts/{id} — 动态详情**
 - 说明：含作者、完整内容、图片/视频、喜欢、回应列表；按可见性鉴权。
-- 响应：`data = { post, likes, comments }`
+- 响应：`data = { post, likeNames, comments }`
 
 **28. GET /api/feed — Feed 列表**
-- 说明：按视图聚合。Query：`type`（square/friends/circle/self/profile）、`circleId?`（type=circle 必填）、`cursor`、`limit`。
-- 说明：`self` = 自己的「仅自己」动态；`favs` 走独立接口 `GET /api/favorites`；`featured` 精品视图 T2.3 实现；`profile` 当前仅返回当前用户自己的动态（含「仅自己」），查看他人主页的 `userId` 参数 T2.5 扩展。
-- 响应：`data = { next_cursor, list:[post] }`
+- Query 为 type（square/friends/circle/self/profile/featured）、circleId（圈子必填）、userId（他人主页）、cursor、limit。
+- 广场首屏独立返回最新公告 announcement，普通时间流与后续分页排除公告。收藏走 GET /api/favorites。
+- 响应 `data = { nextCursor, list:[post], announcement? }`。动态列表、详情、打卡和收藏里的 post 包含当前用户的 liked、favorited 布尔值和 videos 数组（每项含 url）。
 
 **29. POST /api/posts/{id}/unfeature — 取消精品**
 - 说明：仅管理员；移除精品标志、图片保留、视频外链删除。
@@ -178,8 +179,8 @@
 ### 3.7 互动
 
 **31. POST /api/posts/{id}/like — 点赞 / 取消点赞**
-- 说明：幂等，再次点击取消；乐观更新。
-- 响应：`data = { liked }`
+- 说明：首次点击点赞，再次点击取消，返回更新后的状态和计数。
+- 响应：`data = { liked, likeCount }`
 
 **32. POST /api/posts/{id}/comments — 回应**
 - 说明：扁平评论 ≤500 字；敏感词过滤；可带表情包；支持 @ 提及。
@@ -197,8 +198,8 @@
 - 响应：`data = { favorited }`
 
 **35. GET /api/favorites — 收藏列表**
-- 说明：按收藏时间倒序，游标分页。
-- 响应：`data = { next_cursor, list:[post] }`
+- 说明：按收藏时间倒序，游标分页，仅返回当前可见且允许收藏的动态。
+- 响应：`data = { nextCursor, list:[post] }`
 
 ### 3.8 通知
 
@@ -270,9 +271,9 @@
 - 响应：`data = null`
 
 **51. GET /api/admin/posts — 内容管理列表**
-- 说明：查询按类型/时间/作者/排序。
+- 说明：按类型（type=post/comment/all/featured，默认 post）、作者用户名或显示名（keyword）、起止时间（ISO 本地时间，左闭右开）和排序（sort=newest/oldest/hot）查询。热度按所属动态的点赞与回应总数计算。无权查看的正文返回 null。
 - Query：`pageNum`、`pageSize`、`type?`、`keyword?`、`startTime?`、`endTime?`、`sort?`
-- 响应：`data = { total, list:[{id, type, content, author, createTime}] }`
+- 响应：`data = { total, list:[{id, postId, type, content, author, createTime}] }`
 
 **52. DELETE /api/admin/posts/{id} — 删除动态（管理员）**
 - 响应：`data = null`

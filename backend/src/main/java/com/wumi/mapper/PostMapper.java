@@ -1,5 +1,7 @@
 package com.wumi.mapper;
 
+import com.wumi.dto.AdminContentQuery;
+
 import com.wumi.entity.Post;
 import com.wumi.vo.AdminPostVO;
 import com.wumi.vo.CheckinDayVO;
@@ -43,12 +45,15 @@ public interface PostMapper {
     @Select("SELECT * FROM posts WHERE id = #{id}")
     Post findById(Long id);
 
+    @Select("SELECT * FROM posts WHERE id=#{id} FOR UPDATE")
+    Post lockById(Long id);
+
     // 广场视图：全部可见性=3 的动态（首屏无游标）
-    @Select("SELECT * FROM posts WHERE visibility = 3 ORDER BY create_time DESC, id DESC LIMIT #{limit}")
+    @Select("SELECT * FROM posts WHERE visibility = 3 AND is_announcement = 0 ORDER BY create_time DESC, id DESC LIMIT #{limit}")
     List<Post> findSquare(@Param("limit") int limit);
 
     // 广场视图游标分页：按(创建时间,id)复合游标取更早数据，避免 offset 深分页
-    @Select("SELECT * FROM posts WHERE visibility = 3 AND (create_time < #{cursorTime} OR (create_time = #{cursorTime} AND id < #{cursorId})) ORDER BY create_time DESC, id DESC LIMIT #{limit}")
+    @Select("SELECT * FROM posts WHERE visibility = 3 AND is_announcement = 0 AND (create_time < #{cursorTime} OR (create_time = #{cursorTime} AND id < #{cursorId})) ORDER BY create_time DESC, id DESC LIMIT #{limit}")
     List<Post> findSquareBefore(@Param("cursorTime") LocalDateTime cursorTime, @Param("cursorId") Long cursorId, @Param("limit") int limit);
 
     // 好友视图：仅好友档，作者 = 我 或 我的好友（直接好友 ∪ 圈子成员）
@@ -147,7 +152,37 @@ public interface PostMapper {
     @Update("UPDATE posts SET comment_count = comment_count + #{delta} WHERE id = #{id}")
     int incrCommentCount(@Param("id") Long id, @Param("delta") int delta);
 
-    // 后台动态列表：联查作者显示名
-    @Select("SELECT p.id, p.content, p.create_time, COALESCE(u.display_name, u.username) AS author FROM posts p LEFT JOIN users u ON p.user_id = u.id ORDER BY p.create_time DESC, p.id DESC")
-    List<AdminPostVO> findAllPosts();
+    // 先合并动态和回应，再做排序和分页。固定分支避免拼接前端传入的 SQL。
+    @Select("""
+        <script>
+        SELECT x.id,x.post_id,x.type,x.content,x.create_time,COALESCE(u.display_name,u.username,'哈基弥') AS author
+        FROM (
+          SELECT id,id AS post_id,'post' AS type,user_id,content,create_time,like_count+comment_count AS heat
+          FROM posts
+          <choose>
+            <when test="type == 'featured'"> WHERE is_featured=1 </when>
+            <when test="type == 'comment'"> WHERE 1=0 </when>
+          </choose>
+          <if test="type == 'all' or type == 'comment'">
+            UNION ALL
+            SELECT c.id,c.post_id,'comment',c.user_id,c.content,c.create_time,p.like_count+p.comment_count
+            FROM comments c JOIN posts p ON p.id=c.post_id
+          </if>
+        ) x LEFT JOIN users u ON u.id=x.user_id
+        <where>
+          <if test="keyword != null and keyword != ''">
+            AND (LOCATE(#{keyword},u.username)>0 OR LOCATE(#{keyword},u.display_name)>0)
+          </if>
+          <if test="startTime != null"> AND x.create_time &gt;= #{startTime} </if>
+          <if test="endTime != null"> AND x.create_time &lt; #{endTime} </if>
+        </where>
+        ORDER BY
+        <choose>
+          <when test="sort == 'oldest'"> x.create_time ASC,x.id ASC </when>
+          <when test="sort == 'hot'"> x.heat DESC,x.create_time DESC,x.id DESC </when>
+          <otherwise> x.create_time DESC,x.id DESC </otherwise>
+        </choose>,x.type
+        </script>
+        """)
+    List<AdminPostVO> findAllPosts(AdminContentQuery query);
 }

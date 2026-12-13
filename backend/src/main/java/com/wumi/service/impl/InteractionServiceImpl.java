@@ -198,25 +198,30 @@ public class InteractionServiceImpl implements InteractionService {
     public FeedVO favorites(Long cursorId, int limit) {
         Long userId = UserContext.getRequired();
         int limitClamped = Math.min(Math.max(limit, 1), MAX_LIMIT);
-        int fetch = limitClamped + 1;
-        List<Favorite> favs = favoriteMapper.findByUser(userId, cursorId, fetch);
-        boolean hasMore = favs.size() > limitClamped;
-        List<Favorite> page = hasMore ? favs.subList(0, limitClamped) : favs;
+        // 旧收藏或退圈后失权的记录不占页容量，游标仅跨过已处理的记录。
         List<PostVO> list = new ArrayList<>();
-        for (Favorite f : page) {
-            PostVO p = postService.getPostVO(f.getPostId());
-            if (p != null) {
-                list.add(p);
-            }
-        }
         FeedVO vo = new FeedVO();
         vo.setList(list);
-        vo.setNextCursor(hasMore ? String.valueOf(page.get(page.size() - 1).getId()) : null);
-        return vo;
+        Long cursor = cursorId;
+        while (true) {
+            List<Favorite> batch = favoriteMapper.findByUser(userId, cursor, limitClamped + 1);
+            for (Favorite f : batch) {
+                PostVO post = postService.getPostVO(f.getPostId());
+                if (post != null && post.getIsAnnouncement() == 0) {
+                    if (list.size() == limitClamped) {
+                        vo.setNextCursor(String.valueOf(cursor));
+                        return vo;
+                    }
+                    list.add(post);
+                }
+                cursor = f.getId();
+            }
+            if (batch.size() <= limitClamped) return vo;
+        }
     }
 
     private Post checkPost(Long postId) {
-        Post post = postMapper.findById(postId);
+        Post post = postMapper.lockById(postId);
         if (post == null) {
             throw new BusinessException("动态不存在");
         }

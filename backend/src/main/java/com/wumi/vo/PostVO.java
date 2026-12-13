@@ -1,5 +1,6 @@
 package com.wumi.vo;
 
+import com.wumi.dto.VideoLink;
 import lombok.Data;
 
 import java.time.LocalDateTime;
@@ -16,6 +17,9 @@ public class PostVO {
     private String content;
     private Integer visibility;
     private Integer imageCount;
+    private boolean liked;
+    private boolean favorited;
+    private List<VideoLink> videos;
     private Integer likeCount;
     private Integer commentCount;
     private Integer isFeatured;     // 是否精品

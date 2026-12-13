@@ -24,4 +24,10 @@ public interface PostMediaMapper {
 
     @Delete("DELETE FROM posts_media WHERE post_id = #{postId}")
     int deleteByPostId(Long postId);
+
+    @Delete("DELETE FROM posts_media WHERE post_id=#{id} AND type=1")
+    void deleteVideos(Long id);
+
+    @Select("SELECT COUNT(*) FROM posts_media WHERE type=0 AND (url=#{key} OR thumb_url=#{key})")
+    int referencesKey(String key);
 }

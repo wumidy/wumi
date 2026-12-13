@@ -9,6 +9,8 @@ import java.time.LocalDateTime;
 public class AdminPostVO {
 
     private Long id;
+    private Long postId;
+    private String type;
     private String content;
     private String author;
     private LocalDateTime createTime;

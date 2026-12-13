@@ -3,14 +3,16 @@ const API_BASE = 'http://localhost:8080/api';
 const TOKEN_KEY = 'wumi_token';
 
 function getToken() {
-  return localStorage.getItem(TOKEN_KEY) || '';
+  return sessionStorage.getItem(TOKEN_KEY) || localStorage.getItem(TOKEN_KEY) || '';
 }
 
-function setToken(token) {
-  localStorage.setItem(TOKEN_KEY, token);
+function setToken(token, remember = false) {
+  clearToken();
+  (remember ? localStorage : sessionStorage).setItem(TOKEN_KEY, token);
 }
 
 function clearToken() {
+  sessionStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(TOKEN_KEY);
 }
 

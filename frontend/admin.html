@@ -5,41 +5,55 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理员后台 · wumi</title>
 <link rel="stylesheet" href="css/common.css">
+<link rel="icon" href="assets/wumi.svg">
 <style>
-  *{margin:0;padding:0;box-sizing:border-box;}
-  body{font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
-    background:var(--bg);color:var(--text);height:100vh;overflow:hidden;}
-  .wrap{display:flex;height:100vh;}
-  /* 侧栏 */
-  .side{width:220px;background:var(--side);border-right:1px solid var(--line);flex:none;display:flex;flex-direction:column;padding:18px 12px;}
-  .side .brand{font-size:16px;font-weight:700;padding:6px 10px 20px;}
-  .menu-item{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:11px;cursor:pointer;color:var(--t2);font-size:14px;margin-bottom:4px;}
-  .menu-item:hover{background:#f7f8fa;}
-  .menu-item.active{background:var(--primary-weak);color:var(--primary);font-weight:600;}
-  .side .spacer{flex:1;}
-  .back{font-size:13px;color:var(--t3);padding:10px 12px;cursor:pointer;}
-  /* 主区 */
-  .main{flex:1;overflow-y:auto;padding:28px 32px;}
-  .main-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px;}
-  .main-head h2{font-size:20px;}
-  .main-head .sub{font-size:13px;color:var(--t3);margin-top:4px;}
-  .panel{display:none;}
-  .panel.active{display:block;}
-  /* 表格 */
-  table{width:100%;background:#fff;border:1px solid var(--line);border-radius:14px;border-collapse:collapse;overflow:hidden;}
-  th,td{padding:14px 16px;text-align:left;font-size:13.5px;border-bottom:1px solid var(--line);}
-  th{color:var(--t3);font-weight:500;font-size:12.5px;background:#fafbfc;}
-  tr:last-child td{border-bottom:none;}
-  .status{font-size:12px;border-radius:6px;padding:2px 9px;}
-  .st-pending{background:#fff8ec;color:var(--warn);}
-  .st-on{background:#ecfdf3;color:var(--ok);}
-  .st-reject{background:#fef2f2;color:var(--danger);}
-  .st-off{background:#f1f3f6;color:var(--t2);}
-  .ops{display:flex;gap:8px;}
-  .btn{height:32px;padding:0 13px;border:none;border-radius:8px;font-size:13px;cursor:pointer;background:var(--primary);color:#fff;}
-  .btn.ghost{background:#fff;border:1px solid var(--line);color:var(--t2);}
-  .btn.danger{background:#fff;border:1px solid #fbd5d7;color:var(--danger);}
-  .btn.ok{background:var(--ok);}
+  body {height:100vh;height:100dvh;overflow:hidden;}
+  .wrap {height:100%;display:flex;}
+  .side {width:228px;flex:none;display:flex;flex-direction:column;overflow:auto;padding:26px 16px 20px;background:var(--side);border-right:1px solid var(--line);}
+  .brand {display:flex;align-items:center;gap:10px;margin:0 8px 36px;white-space:nowrap;}
+  .brand .wordmark {font-size:25px;gap:7px;}
+  .brand small {border-left:1px solid var(--line);padding-left:10px;color:var(--t2);font-size:13px;font-weight:600;}
+  .menu-item,.back {display:flex;align-items:center;gap:12px;padding:13px 16px;color:var(--t2);font-size:14px;border-radius:11px;white-space:nowrap;}
+  .menu-item {margin-bottom:5px;width:100%;}
+  .menu-item .icon {width:20px;height:20px;}
+  .menu-item:hover,.back:hover {background:var(--side-2);}
+  .menu-item.active {background:var(--primary-weak);color:var(--primary);font-weight:600;}
+  .side .spacer {flex:1;min-height:32px;}
+  .main {flex:1;min-width:0;overflow-y:auto;padding:clamp(26px,4vw,62px);}
+  .panel {display:none;max-width:1160px;margin:auto;}
+  .panel.active {display:block;animation:enter .2s ease-out;}
+  @keyframes enter {from{opacity:.4;transform:translateY(4px)}}
+  .main-head {margin-bottom:26px;}
+  .main-head h2 {font-size:25px;letter-spacing:.02em;}
+  .main-head .sub {color:var(--t2);font-size:14px;margin-top:9px;line-height:1.75;}
+  .table-wrap {border-radius:var(--radius);border:1px solid var(--line);background:var(--card);box-shadow:var(--shadow);overflow:auto;}
+  .table-title {display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;padding:20px 22px;}
+  .table-title .icon {color:var(--primary);}
+  .table-title small {font-weight:400;color:var(--t2);margin-left:auto;font-size:13px;}
+  table {width:100%;border-spacing:0;white-space:nowrap;text-align:left;font-size:14px;}
+  th,td {padding:18px 20px;border-bottom:1px solid var(--line);}
+  th {background:#f8fafe;color:var(--t2);font-size:13px;font-weight:500;padding-block:14px;}
+  td {color:var(--t2);font-variant-numeric:tabular-nums;}
+  td:first-child {color:var(--text);font-weight:600;}
+  tr:last-child td {border-bottom:none;}
+  th:last-child,td.ops {text-align:right;}
+  tbody tr:hover {background:#f9fbff;}
+  td[colspan] {padding:64px 16px;font-weight:400;}
+  .ops .btn+.btn {margin-left:8px;}
+  .status {display:inline-flex;gap:6px;align-items:center;padding:5px 10px;font-size:12px;border-radius:16px;}
+  .status::before {content:"";width:6px;height:6px;background:currentColor;border-radius:50%;}
+  .st-pending {background:#fff5de;color:var(--warn);}
+  .st-on {background:#e4f7ef;color:var(--ok);}
+  .st-reject {background:#ffedee;color:var(--danger);}
+  .st-off {background:var(--side-2);color:var(--t2);}
+  .btn {height:34px;padding:0 15px;font-size:13px;font-weight:500;border:1px solid transparent;border-radius:9px;color:white;background:var(--primary);}
+  .btn.ghost {background:white;color:var(--t2);border-color:var(--line);}
+  .btn.danger {background:#fff;color:var(--danger);border-color:#f5cdd2;}
+  .btn.danger:hover {background:#fff0f0;filter:none;}
+  .btn.ok {background:var(--ok);}
+  .card,.filter-bar {box-shadow:var(--shadow);}
+  .pagination {display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:16px;color:var(--t3);font-size:13px;}
+  .pagination span {margin-right:auto;}
   /* 表单 */
   .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px;max-width:760px;}
   .field{margin-bottom:16px;}
@@ -65,70 +79,118 @@
   .filter-bar select,.filter-bar input{height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:13px;outline:none;background:#fff;color:var(--text);}
   .filter-bar input{width:150px;}
   .filter-bar .f-label{color:var(--t3);font-size:12.5px;}
-  .stat-row{display:flex;gap:16px;margin-bottom:22px;}
-  .stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 22px;flex:1;}
-  .stat .num{font-size:24px;font-weight:700;}
-  .stat .lbl{font-size:13px;color:var(--t3);margin-top:4px;}
+  .field input[type=checkbox] {width:auto;}
+  .btn:disabled {opacity:.5;cursor:default;}
+  #adminImages {display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;}
+  #adminImages button {position:relative;}
+  #adminImages img {width:76px;height:76px;object-fit:cover;border-radius:10px;}
+  #adminImages button::after {content:"×";position:absolute;top:1px;right:1px;border-radius:50%;background:#162642;color:white;width:20px;height:20px;}
+  #memberDialog {width:min(92vw,420px);max-height:80dvh;overflow:auto;margin:auto;border:0;border-radius:18px;padding:22px;color:var(--text);}
+  #memberDialog::backdrop {background:#16264244;}
+  #memberDialog .row {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 0;}
+  #memberDialog span {min-width:0;overflow-wrap:anywhere;}
+  #memberDialog button {flex:none;}
+  @media(max-width:1120px){
+    .side {width:192px;padding-inline:10px;}
+    .brand {margin-inline:4px;gap:8px;}
+    .brand small {font-size:12px;padding-left:8px;}
+    .main {padding:28px 20px;}
+    th,td {padding:16px 12px;}
+  }
+  @media(max-width:900px){
+    .wrap {flex-direction:column;}
+    .side {width:100%;display:grid;grid-template-columns:1fr auto;align-items:center;padding:12px 0 0;border:0;border-bottom:1px solid var(--line);overflow:visible;}
+    .brand {margin:0 15px;}
+    .back {grid-area:1/2;font-size:13px;padding:8px 14px;gap:5px;}
+    .side .spacer {display:none;}
+    .menu-list {grid-column:1/-1;display:flex;gap:4px;overflow:auto;scrollbar-width:none;padding:12px;}
+    .menu-item {width:auto;gap:5px;padding:10px;font-size:13px;flex:none;margin:0;}
+    .menu-item .icon {width:16px;height:16px;}
+    .main {padding:22px 14px;}
+    .main-head {margin-bottom:18px;}
+    .main-head h2 {font-size:21px;}
+    .main-head .sub {font-size:13px;}
+    .card {padding:14px;}
+  }
+  @media(max-width:760px){
+    .table-wrap {overflow:visible;}
+    .table-title {padding:15px 16px;font-size:15px;border-bottom:1px solid var(--line);}
+    table,tbody,tr {display:block;white-space:normal;}
+    thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;}
+    tbody tr {padding:12px 16px;}
+    tbody tr+tr {border-top:1px solid var(--line);}
+    td {border:0;display:flex;align-items:center;gap:14px;text-align:right;overflow-wrap:anywhere;padding:5px 0;font-size:13px;}
+    td::before {content:attr(data-label);margin-right:auto;color:var(--t3);white-space:nowrap;font-weight:400;}
+    td.ops {gap:8px;margin-top:4px;}
+    .ops .btn+.btn {margin-left:0;}
+    td[colspan] {display:block;}
+    .filter-bar {display:grid;grid-template-columns:auto minmax(0,1fr);padding:14px;}
+    .filter-bar input {width:100%;}
+    .filter-bar .btn {grid-column:1/-1;}
+    .pagination {flex-wrap:wrap;gap:6px;}
+    .pagination .btn {padding:0 10px;}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
   <aside class="side">
-    <div class="brand">🛠 管理员后台</div>
-    <div class="menu-item active" data-p="audit" onclick="switchPanel('audit')">📝 注册审核</div>
-    <div class="menu-item" data-p="accounts" onclick="switchPanel('accounts')">👤 账号管理</div>
-    <div class="menu-item" data-p="featured" onclick="switchPanel('featured')">⭐ 精品管理</div>
-    <div class="menu-item" data-p="publish" onclick="switchPanel('publish')">✍️ 发布动态</div>
-    <div class="menu-item" data-p="content" onclick="switchPanel('content')">🗑 内容管理</div>
-    <div class="menu-item" data-p="circles" onclick="switchPanel('circles')">⭕ 圈子管理</div>
-    <div class="menu-item" data-p="stickers" onclick="switchPanel('stickers')">😊 表情包审核</div>
+    <div class="brand"><div class="wordmark">wumi</div><small>管理后台</small></div>
+    <nav class="menu-list" aria-label="管理菜单">
+      <button class="menu-item active" data-p="audit" onclick="switchPanel('audit')"><i data-icon="audit"></i>注册审核</button>
+      <button class="menu-item" data-p="accounts" onclick="switchPanel('accounts')"><i data-icon="friends"></i>账号管理</button>
+      <button class="menu-item" data-p="featured" onclick="switchPanel('featured')"><i data-icon="star"></i>精品管理</button>
+      <button class="menu-item" data-p="publish" onclick="switchPanel('publish')"><i data-icon="pen"></i>发布动态</button>
+      <button class="menu-item" data-p="content" onclick="switchPanel('content')"><i data-icon="list"></i>内容管理</button>
+      <button class="menu-item" data-p="circles" onclick="switchPanel('circles')"><i data-icon="circle"></i>圈子管理</button>
+      <button class="menu-item" data-p="stickers" onclick="switchPanel('stickers')"><i data-icon="smile"></i>表情包审核</button>
+    </nav>
     <div class="spacer"></div>
-    <div class="back" onclick="location.href='index.html'">← 返回主页</div>
+    <button class="back" onclick="location.href='index.html'"><i data-icon="back"></i>返回主页</button>
   </aside>
 
   <main class="main">
 
     <!-- ===== 注册审核 ===== -->
     <section class="panel active" id="panel-audit">
-      <div class="main-head"><div><h2>注册申请审核</h2><div class="sub">待审核申请，通过后账号「已启用」，拒绝则「已驳回」</div></div></div>
-      <div class="stat-row">
-        <div class="stat"><div class="num">3</div><div class="lbl">待审核</div></div>
-        <div class="stat"><div class="num">28</div><div class="lbl">已启用</div></div>
-        <div class="stat"><div class="num">1</div><div class="lbl">已驳回</div></div>
-      </div>
-      <table>
+      <div class="main-head"><div><h2>注册申请审核</h2><div class="sub">核对用户名与邮箱。审核通过后，对方就可以登录 wumi。</div></div></div>
+      <div class="table-wrap">
+        <div class="table-title"><i data-icon="audit"></i>待审核申请<small id="auditCount"></small></div>
+        <table>
         <thead><tr><th>用户名</th><th>邮箱</th><th>申请时间</th><th>状态</th><th>操作</th></tr></thead>
         <tbody id="auditTbody"></tbody>
       </table>
-      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;align-items:center;font-size:12.5px;color:var(--t3)"><span>分页加载 · 每页 20 条</span><button class="btn ghost" style="height:30px" onclick="alert('上一页')">上一页</button><button class="btn ghost" style="height:30px" onclick="alert('下一页')">下一页</button></div>
+      </div>
+      <div class="pagination" aria-live="polite"></div>
     </section>
 
     <!-- ===== 账号管理 ===== -->
     <section class="panel" id="panel-accounts">
-      <div class="main-head"><div><h2>账号管理</h2><div class="sub">启用 / 禁用 / 重新启用已驳回账号；忘记密码由后台重置（设置新密码）</div></div></div>
-      <table>
+      <div class="main-head"><div><h2>账号管理</h2><div class="sub">管理账号状态，或为忘记密码的用户重置密码。</div></div></div>
+      <div class="table-wrap">
+        <table>
         <thead><tr><th>用户名</th><th>邮箱</th><th>状态</th><th>操作</th></tr></thead>
         <tbody id="accountsTbody"></tbody>
       </table>
-      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;align-items:center;font-size:12.5px;color:var(--t3)"><span>分页加载 · 每页 20 条</span><button class="btn ghost" style="height:30px" onclick="alert('上一页')">上一页</button><button class="btn ghost" style="height:30px" onclick="alert('下一页')">下一页</button></div>
+      </div>
+      <div class="pagination" aria-live="polite"></div>
     </section>
 
     <!-- ===== 精品管理 ===== -->
     <section class="panel" id="panel-featured">
-      <div class="main-head"><div><h2>精品帖子管理</h2><div class="sub">精品帖子列表；精品在「发布动态」时勾选标志；可取消精品（恢复为普通广场动态）</div></div></div>
-      <table>
+      <div class="main-head"><div><h2>精品帖子管理</h2><div class="sub">取消精品后，帖子仍会保留在广场。</div></div></div>
+      <div class="table-wrap">
+        <table>
         <thead><tr><th>标题 / 摘要</th><th>作者</th><th>发布时间</th><th>操作</th></tr></thead>
-        <tbody>
-          <tr><td>手机摄影构图三讲（教程合集）</td><td>雾弥</td><td>昨天 18:24</td><td class="ops"><button class="btn danger" onclick="alert('已取消精品，恢复为普通广场动态')">取消精品</button></td></tr>
-          <tr><td>海边出行装备清单推荐</td><td>雾弥</td><td>11-28 09:10</td><td class="ops"><button class="btn danger" onclick="alert('已取消精品')">取消精品</button></td></tr>
-        </tbody>
+        <tbody id="featuredTbody"></tbody>
       </table>
-      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;align-items:center;font-size:12.5px;color:var(--t3)"><span>分页加载 · 每页 20 条</span><button class="btn ghost" style="height:30px" onclick="alert('上一页')">上一页</button><button class="btn ghost" style="height:30px" onclick="alert('下一页')">下一页</button></div>
+      </div>
+      <div class="pagination" aria-live="polite"></div>
     </section>
 
     <!-- ===== 发布动态（精品 / 公告） ===== -->
     <section class="panel" id="panel-publish">
-      <div class="main-head"><div><h2>发布动态</h2><div class="sub">管理员发布动态；勾选「精品」固定广场、最多 30 图 + 5 视频外链；勾选「公告」置顶广场并推送给全员</div></div></div>
+      <div class="main-head"><div><h2>发布动态</h2><div class="sub">精品最多可附 30 张图片和 5 个视频链接。公告会置顶并通知所有人。</div></div></div>
       <div class="card">
         <div class="field">
           <label>正文（富文本，≤5000 字）</label>
@@ -149,87 +211,106 @@
             <button type="button" onmousedown="event.preventDefault()" onclick="rich('formatBlock','blockquote')" title="引用">❝</button>
             <button type="button" onmousedown="event.preventDefault()" onclick="rich('insertHorizontalRule')" title="分割线">—</button>
             <span class="sep"></span>
-            <button type="button" onmousedown="event.preventDefault()" onclick="richInsertImage()" title="插入图片">🖼</button>
+            <button type="button" onmousedown="event.preventDefault()" onclick="richInsertImage()" title="插入图片"><i data-icon="image"></i></button>
             <button type="button" onmousedown="event.preventDefault()" onclick="richInsertLink()" title="插入链接">🔗</button>
           </div>
           <div class="rich-editor" id="adminEditor" contenteditable="true" data-placeholder="输入动态正文…"></div>
         </div>
-        <div class="field"><label>图片</label><div class="hint">普通动态最多 9 张（精品 30 张）；图片可插入正文任意位置；jpg/jpeg/png/webp/gif，单张 ≤15MB；每分钟最多 10 张、总容量 2GB</div></div>
-        <div class="field" id="adminVideoField" style="display:none"><label>视频外链（精品，≤5 个，仅支持 B站 / YouTube）</label><input type="text" placeholder="https://www.bilibili.com/video/BV..."></div>
         <div class="field">
-          <label style="display:flex;gap:20px;font-size:14px;color:var(--text);flex-wrap:wrap">
-            <span><input type="checkbox" id="adminChkFeatured" onchange="adminFlagToggle()" style="accent-color:var(--primary)"> ⭐ 精品（固定广场可见）</span>
-            <span><input type="checkbox" id="adminChkAnnounce" style="accent-color:var(--primary)"> 📢 公告（置顶广场并推送给全员）</span>
-          </label>
-          <div class="hint">精品与公告为独立标志，可同时勾选；公告只显示最新 1 条，历史公告可点开查看；可取消公告（恢复普通广场动态）；删除公告时已推送通知同步删除。</div>
+          <input type="file" hidden multiple id="adminFiles" accept=".png,.jpg,.jpeg,.gif,.webp" onchange="uploadImages(this)">
+          <button class="btn ghost" onclick="richInsertImage()">添加图片</button>
+          <div id="adminImages"></div>
+          <div id="uploadHint" class="hint">最多 9 张，单张不超过 15 MB。点击缩略图移除。</div>
         </div>
-        <div style="margin-top:18px"><button class="btn" onclick="publishPost()">发布</button></div>
+        <div class="field" id="adminVideoField" style="display:none">
+          <label for="adminVideos">视频外链（最多 5 条）</label>
+          <textarea id="adminVideos" placeholder="每行一个 B 站或 YouTube HTTPS 链接"></textarea>
+        </div>
+        <div class="field">
+          <div style="display:flex;gap:20px;font-size:14px;color:var(--text);flex-wrap:wrap">
+            <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="adminChkFeatured" onchange="adminFlagToggle()" style="accent-color:var(--primary)"> <i data-icon="star"></i> 精品（固定广场可见）</label>
+            <label style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="adminChkAnnounce" onchange="adminFlagToggle()" style="accent-color:var(--primary)"> <i data-icon="speaker"></i> 公告（置顶广场并推送给全员）</label>
+          </div>
+          <div class="hint">公告只置顶最新一条。与精品同时勾选时，最多 9 张图片，不支持视频。</div>
+        </div>
+        <div style="margin-top:18px"><button class="btn" id="publishButton" onclick="publishPost()">发布</button></div>
       </div>
     </section>
 
     <!-- ===== 内容管理 ===== -->
     <section class="panel" id="panel-content">
-      <div class="main-head"><div><h2>内容管理</h2><div class="sub">管理员可删除任意动态 / 任意回应；删除动态为硬删除（互动与图片级联），删除回应同步删除对应通知</div></div></div>
-      <div class="filter-bar">
-        <span class="f-label">类型</span>
-        <select><option>全部</option><option>动态</option><option>回应</option></select>
-        <span class="f-label">时间</span>
-        <select><option>全部时间</option><option>今天</option><option>最近 7 天</option><option>最近 30 天</option></select>
-        <span class="f-label">作者</span>
-        <input type="text" placeholder="输入用户名">
-        <span class="f-label">排序</span>
-        <select><option>时间倒序</option><option>时间正序</option><option>按热度</option></select>
-        <button class="btn" onclick="alert('查询（后端 pagehelper 分页 + 条件查询）')">查询</button>
-        <button class="btn ghost" onclick="alert('已重置筛选条件')">重置</button>
-      </div>
-      <table>
+      <div class="main-head"><div><h2>内容管理</h2><div class="sub">删除动态时，相关互动和图片也会被永久删除。</div></div></div>
+      <form class="filter-bar" id="contentFilters" onsubmit="event.preventDefault();applyFilters()">
+        <label class="f-label" for="contentType">类型</label>
+        <select id="contentType"><option value="all">全部</option><option value="post">动态</option><option value="comment">回应</option></select>
+        <label class="f-label" for="days">时间</label>
+        <select id="days"><option value="0">全部时间</option><option value="1">今天</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option></select>
+        <label class="f-label" for="author">作者</label>
+        <input id="author" type="text" placeholder="用户名或显示名">
+        <label class="f-label" for="sort">排序</label>
+        <select id="sort"><option value="newest">时间倒序</option><option value="oldest">时间正序</option><option value="hot">按热度</option></select>
+        <button class="btn">查询</button>
+        <button class="btn ghost" type="button" onclick="this.form.reset();applyFilters()">重置</button>
+      </form>
+      <div class="table-wrap">
+        <table>
         <thead><tr><th>类型</th><th>内容摘要</th><th>作者</th><th>时间</th><th>操作</th></tr></thead>
         <tbody id="contentTbody"></tbody>
       </table>
-      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;align-items:center;font-size:12.5px;color:var(--t3)"><span>分页加载 · 每页 20 条</span><button class="btn ghost" style="height:30px" onclick="alert('上一页')">上一页</button><button class="btn ghost" style="height:30px" onclick="alert('下一页')">下一页</button></div>
+      </div>
+      <div class="pagination" aria-live="polite"></div>
     </section>
 
     <!-- ===== 圈子管理 ===== -->
     <section class="panel" id="panel-circles">
-      <div class="main-head"><div><h2>圈子管理</h2><div class="sub">仅圈主可移除成员、解散圈子；此处仅展示你（雾弥）作为圈主的圈子</div></div></div>
-      <table>
+      <div class="main-head"><div><h2>圈子管理</h2><div class="sub">只有圈主可以移除成员或解散圈子。</div></div></div>
+      <div class="table-wrap">
+        <table>
         <thead><tr><th>圈子</th><th>成员数</th><th>圈主</th><th>操作</th></tr></thead>
-        <tbody>
-          <tr><td>海边小分队</td><td>8 / 15</td><td>雾弥</td><td class="ops"><button class="btn ghost" onclick="alert('进入成员移除')">移除成员</button><button class="btn danger" onclick="confirmDel('圈子')">解散圈子</button></td></tr>
-          <tr><td>周末爬山</td><td>6 / 15</td><td>雾弥</td><td class="ops"><button class="btn ghost" onclick="alert('进入成员移除')">移除成员</button><button class="btn danger" onclick="confirmDel('圈子')">解散圈子</button></td></tr>
-        </tbody>
+        <tbody id="circlesTbody"></tbody>
       </table>
-      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;align-items:center;font-size:12.5px;color:var(--t3)"><span>分页加载 · 每页 20 条</span><button class="btn ghost" style="height:30px" onclick="alert('上一页')">上一页</button><button class="btn ghost" style="height:30px" onclick="alert('下一页')">下一页</button></div>
-      <div class="hint">「摄影同好」圈主为阿峰，非本人圈主，无法在此操作（仅圈主可移除成员、解散圈子）。</div>
+      </div>
+      <div class="pagination" aria-live="polite"></div>
     </section>
 
     <!-- ===== 表情包审核 ===== -->
     <section class="panel" id="panel-stickers">
-      <div class="main-head"><div><h2>表情包审核</h2><div class="sub">审核用户上传的表情包；待审核表情包仅上传者私用，通过后全站可用</div></div></div>
-      <div class="stat-row">
-        <div class="stat"><div class="num">3</div><div class="lbl">待审核</div></div>
-        <div class="stat"><div class="num">12</div><div class="lbl">已通过</div></div>
-        <div class="stat"><div class="num">1</div><div class="lbl">已驳回</div></div>
-      </div>
-      <table>
+      <div class="main-head"><div><h2>表情包审核</h2><div class="sub">通过审核后，所有人都可以使用这张表情包。</div></div></div>
+      <div class="table-wrap">
+        <div class="table-title"><i data-icon="smile"></i>表情包列表<small id="stickerCount"></small></div>
+        <table>
         <thead><tr><th>缩略图</th><th>上传者</th><th>标签</th><th>上传时间</th><th>状态</th><th>操作</th></tr></thead>
         <tbody id="stickerTbody"></tbody>
       </table>
-      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:12px;align-items:center;font-size:12.5px;color:var(--t3)"><span>分页加载 · 每页 20 条</span><button class="btn ghost" style="height:30px" onclick="alert('上一页')">上一页</button><button class="btn ghost" style="height:30px" onclick="alert('下一页')">下一页</button></div>
+      </div>
+      <div class="pagination" aria-live="polite"></div>
     </section>
 
   </main>
 </div>
 
+<dialog id="memberDialog">
+  <div class="row"><strong>圈子成员</strong><button class="btn ghost" onclick="this.closest('dialog').close()">关闭</button></div>
+  <div id="members"></div>
+</dialog>
+<script src="js/icons.js"></script>
 <script src="js/api.js"></script>
 <script>
+  // 窄屏表格按行展示，字段名称取自同一张表的表头。
+  document.querySelectorAll('table').forEach(table=>{
+    const headers=Array.from(table.querySelectorAll('th'),th=>th.textContent);
+    const setLabels=()=>table.querySelectorAll('tbody tr').forEach(row=>{
+      Array.from(row.cells).forEach((cell,i)=>{if(cell.colSpan===1) cell.dataset.label=headers[i];});
+    });
+    setLabels();
+    new MutationObserver(setLabels).observe(table.tBodies[0],{childList:true});
+  });
   function switchPanel(p){
+    document.querySelector('.main').scrollTop=0;
     document.querySelectorAll('.panel').forEach(x=>x.classList.toggle('active',x.id==='panel-'+p));
     document.querySelectorAll('.menu-item').forEach(m=>m.classList.toggle('active',m.dataset.p===p));
-    if(p==='audit') loadAudits();
-    else if(p==='accounts') loadUsers();
-    else if(p==='content') loadPosts();
-    else if(p==='stickers') loadStickers();
+    document.querySelector('.menu-item.active').scrollIntoView({block:'nearest',inline:'nearest'});
+    if(p!=='publish') loadPanel(p);
   }
   function escapeHtml(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function fmtTime(t){ return t ? String(t).replace('T',' ').substring(0,16) : ''; }
@@ -241,61 +322,210 @@
     return '';
   }
 
-  // 注册审核
-  async function loadAudits(){
+  // 列表与分页
+  const byId=id=>document.getElementById(id);
+  const pageSize=20;
+  const pages={};
+  const requests={};
+  const endpoints={audit:'/admin/audits',accounts:'/admin/users',featured:'/admin/posts',
+    content:'/admin/posts',circles:'/circles',stickers:'/admin/stickers'};
+  let adminId;
+  let filters={type:'all'};
+
+  function applyFilters(){
+    const days=Number(byId('days').value);
+    filters={type:byId('contentType').value,keyword:byId('author').value.trim(),sort:byId('sort').value};
+    if(days){
+      const start=new Date();
+      start.setDate(start.getDate()-days+1);
+      filters.startTime=[start.getFullYear(),String(start.getMonth()+1).padStart(2,'0'),String(start.getDate()).padStart(2,'0')].join('-')+'T00:00:00';
+    }
+    loadPanel('content',1);
+  }
+
+  async function loadPanel(panel,page=pages[panel]||1){
+    const seq=requests[panel]=(requests[panel]||0)+1;
+    const section=byId('panel-'+panel);
+    const tbody=section.querySelector('tbody');
+    const pager=section.querySelector('.pagination');
+    const span=section.querySelectorAll('th').length;
+    const message=text=>'<tr><td colspan="'+span+'" style="text-align:center">'+escapeHtml(text)+'</td></tr>';
     try{
-      const data = await api('/admin/audits', {params:{pageNum:1, pageSize:50}});
-      const list = data.list || [];
-      document.getElementById('auditTbody').innerHTML = list.length
-        ? list.map(u=>'<tr><td>'+escapeHtml(u.username)+'</td><td>'+escapeHtml(u.email||'')+'</td><td>'+fmtTime(u.createTime)+'</td><td>'+statusBadge(u.status)+'</td><td class="ops"><button class="btn ok" onclick="approve('+u.id+')">通过</button><button class="btn danger" onclick="reject('+u.id+')">驳回</button></td></tr>').join('')
-        : '<tr><td colspan="5" style="color:var(--t3);text-align:center">暂无待审核申请</td></tr>';
+      const params={pageNum:page,pageSize};
+      if(panel==='content') Object.assign(params,filters);
+      if(panel==='featured') params.type='featured';
+      const data = await api(endpoints[panel],panel==='circles'?{}:{params});
+      if(requests[panel]!==seq) return;
+      let list=data.list||[], total=data.total;
+      if(panel==='circles'){
+        list=list.filter(c=>c.ownerId===adminId);
+        total=list.length;
+        list=list.slice((page-1)*pageSize,page*pageSize);
+      }
+      const last=Math.max(1,Math.ceil(total/pageSize));
+      if(page>last) return loadPanel(panel,last);
+      pages[panel]=page;
+      const count=section.querySelector('.table-title small');
+      if(count) count.textContent='共 '+total+' 条';
+      const empty={audit:'暂无待审核申请',accounts:'暂无账号',content:'没有匹配的内容',featured:'暂无精品动态',circles:'还没有你创建的圈子',stickers:'暂无表情包'};
+      tbody.innerHTML=list.length ? list.map(item=>renderRow(panel,item)).join('') : message(empty[panel]);
+      pager.innerHTML='<span>共 '+total+' 条 · '+page+' / '+last+' 页</span><button class="btn ghost">上一页</button><button class="btn ghost">下一页</button>';
+      const [prev,next]=pager.querySelectorAll('button');
+      prev.disabled=page<=1; next.disabled=page>=last;
+      prev.onclick=()=>loadPanel(panel,page-1);
+      next.onclick=()=>loadPanel(panel,page+1);
+    }catch(e){
+      if(requests[panel]!==seq) return;
+      tbody.innerHTML=message(e.message);
+      pager.replaceChildren();
+    }
+  }
+
+  function renderRow(panel,item){
+    const {id,status}=item;
+    const button=(text,style,action)=>'<button class="btn '+style+'" onclick="'+action+'">'+text+'</button>';
+    const cells=(values,actions)=>'<tr>'+values.map(v=>'<td>'+v+'</td>').join('')+'<td class="ops">'+actions+'</td></tr>';
+    const time=fmtTime(item.createTime);
+    if(panel==='audit'){
+      return cells([escapeHtml(item.username),escapeHtml(item.email),time,statusBadge(status)],
+        button('通过','ok','approve('+id+')')+button('驳回','danger','reject('+id+')'));
+    }
+    if(panel==='accounts'){
+      let ops=button('重置密码','ghost','resetPassword('+id+')');
+      if(status===1) ops+=button('禁用','danger','updateStatus('+id+',3)');
+      if(status===2||status===3) ops+=button('启用','ok','updateStatus('+id+',1)');
+      return cells([escapeHtml(item.username),escapeHtml(item.email),statusBadge(status)],ops);
+    }
+    if(panel==='stickers'){
+      const label=status===1?'<span class="status st-on">已通过</span>':statusBadge(status);
+      const ops=status===0 ? button('通过','ok','approveSticker('+id+')')+button('驳回','danger','rejectSticker('+id+')'):'—';
+      const thumb='<img alt="表情包" width="44" height="44" style="object-fit:contain" src="'+escapeHtml(item.url).replace(/"/g,'&quot;')+'">';
+      return cells([thumb,escapeHtml(item.uploaderName),escapeHtml(item.tag),time,label],ops);
+    }
+    if(panel==='circles'){
+      return cells([escapeHtml(item.name),item.memberCount+' / 15','我'],
+        button('管理成员','ghost','showMembers('+id+')')+button('解散圈子','danger','dissolve('+id+')'));
+    }
+    const summary=item.content===null?'（无正文或不可见）':escapeHtml((item.content||'').replace(/<[^>]+>/g,'').slice(0,40));
+    const values=[summary,escapeHtml(item.author),time];
+    if(panel==='featured') return cells(values,button('取消精品','danger','unfeature('+id+')'));
+    const comment=item.type==='comment';
+    return cells([comment?'回应':'动态',...values],button('删除','danger','deleteContent('+id+','+comment+')'));
+  }
+
+  async function deleteContent(id,comment){
+    if(!confirm(comment?'确认永久删除该回应？':'确认永久删除该动态及图片和互动？')) return;
+    try{
+      await api('/admin/'+(comment?'comments':'posts')+'/'+id,{method:'DELETE'});
+      await loadPanel('content');
     }catch(e){ alert(e.message); }
   }
+
+  async function unfeature(id){
+    if(!confirm('确认取消精品？视频外链将移除，图片会保留。')) return;
+    try{
+      await api('/posts/'+id+'/unfeature',{method:'POST'});
+      await loadPanel('featured');
+    }catch(e){ alert(e.message); }
+  }
+
+  async function showMembers(id){
+    try{
+      const circle=await api('/circles/'+id);
+      const dialog=byId('memberDialog');
+      byId('members').innerHTML=circle.members.map(m=>'<div class="row"><span>'+escapeHtml(m.username)+'</span>'+
+        (m.userId===circle.ownerId?'圈主':'<button class="btn danger" onclick="removeMember('+id+','+m.userId+')">移除</button>')+'</div>').join('');
+      if(!dialog.open) dialog.showModal();
+    }catch(e){ alert(e.message); }
+  }
+  async function removeMember(id,user){
+    if(!confirm('确认将这位成员移出圈子？')) return;
+    try{
+      await api('/circles/'+id+'/members/'+user,{method:'DELETE'});
+      await showMembers(id);
+      await loadPanel('circles');
+    }catch(e){ alert(e.message); }
+  }
+  async function dissolve(id){
+    if(!confirm('确认解散圈子？该操作无法撤销。')) return;
+    try{
+      await api('/circles/'+id,{method:'DELETE'});
+      await loadPanel('circles');
+    }catch(e){ alert(e.message); }
+  }
+
+  const images=[];
+  function adminFlagToggle(){
+    const extended=byId('adminChkFeatured').checked && !byId('adminChkAnnounce').checked;
+    byId('adminVideoField').style.display=extended?'block':'none';
+    const max=extended?30:9;
+    byId('uploadHint').textContent='最多 '+max+' 张，单张不超过 15 MB。点击缩略图移除。';
+    return max;
+  }
+  function renderImages(){
+    const box=byId('adminImages');
+    box.replaceChildren();
+    images.forEach((image,i)=>{
+      const button=document.createElement('button');
+      const img=document.createElement('img');
+      img.src=image.url;img.alt='移除图片 '+(i+1);
+      button.onclick=()=>{images.splice(i,1);renderImages();};
+      button.append(img);box.append(button);
+    });
+  }
+  async function uploadImages(input){
+    const submit=byId('publishButton');
+    submit.disabled=input.disabled=true;
+    try{
+      for(const file of Array.from(input.files)){
+        if(images.length>=adminFlagToggle()) throw new Error('已达到图片上限');
+        const formData=new FormData();
+        formData.append('file',file);
+        images.push(await api('/upload/image',{method:'POST',formData}));
+        renderImages();
+      }
+    }catch(e){ alert(e.message); }
+    finally {input.value='';submit.disabled=input.disabled=false;}
+  }
+  async function publishPost(){
+    const editor=byId('adminEditor');
+    if(!editor.textContent.trim()&&!images.length) return alert('正文和图片不能同时为空');
+    if(images.length>adminFlagToggle()) return alert('请移除超出上限的图片');
+    const featured=byId('adminChkFeatured').checked;
+    const announcement=byId('adminChkAnnounce').checked;
+    const videos=featured&&!announcement ? byId('adminVideos').value.split(/\r?\n/).map(v=>v.trim()).filter(Boolean).map(url=>({url})) : [];
+    if(videos.length>5) return alert('视频最多 5 个');
+    const body={content:editor.innerHTML,visibility:3,featured,announcement,videos,images:images.map(({key})=>({key}))};
+    byId('publishButton').disabled=true;
+    try{
+      await api('/posts',{method:'POST',body});
+      editor.replaceChildren();images.length=0;renderImages();
+      byId('adminVideos').value='';
+      byId('adminChkFeatured').checked=byId('adminChkAnnounce').checked=false;
+      adminFlagToggle();
+      pages.content=pages.featured=1;
+      alert(announcement?'公告已发布':featured?'精品已发布':'动态已发布到广场');
+    }catch(e){ alert(e.message); }
+    finally {byId('publishButton').disabled=false;}
+  }
   async function approve(id){
-    try{ await api('/admin/audits/'+id+'/approve', {method:'POST'}); alert('已通过'); loadAudits(); }catch(e){ alert(e.message); }
+    try{ await api('/admin/audits/'+id+'/approve', {method:'POST'}); alert('已通过'); loadPanel('audit'); }catch(e){ alert(e.message); }
   }
   async function reject(id){
-    try{ await api('/admin/audits/'+id+'/reject', {method:'POST'}); alert('已驳回'); loadAudits(); }catch(e){ alert(e.message); }
+    try{ await api('/admin/audits/'+id+'/reject', {method:'POST'}); alert('已驳回'); loadPanel('audit'); }catch(e){ alert(e.message); }
   }
 
   // 表情包审核
-  async function loadStickers(){
-    try{
-      const data = await api('/admin/stickers', {params:{pageNum:1, pageSize:50}});
-      const list = data.list || [];
-      document.getElementById('stickerTbody').innerHTML = list.length
-        ? list.map(s=>{
-            const status = s.status === 0 ? '<span class="status st-pending">待审核</span>' : (s.status === 1 ? '<span class="status st-on">已通过</span>' : '<span class="status st-reject">已驳回</span>');
-            const ops = s.status === 0 ? '<button class="btn ok" onclick="approveSticker('+s.id+')">通过</button><button class="btn danger" onclick="rejectSticker('+s.id+')">驳回</button>' : '<span style="color:var(--t3)">—</span>';
-            return '<tr><td><img src="'+s.url+'" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#eef1f5"></td><td>'+escapeHtml(s.uploaderName||'')+'</td><td>'+escapeHtml(s.tag||'')+'</td><td>'+fmtTime(s.createTime)+'</td><td>'+status+'</td><td class="ops">'+ops+'</td></tr>';
-          }).join('')
-        : '<tr><td colspan="6" style="color:var(--t3);text-align:center">暂无表情包</td></tr>';
-    }catch(e){ alert(e.message); }
-  }
   async function approveSticker(id){
-    try{ await api('/admin/stickers/'+id+'/approve', {method:'POST'}); alert('已通过'); loadStickers(); }catch(e){ alert(e.message); }
+    try{ await api('/admin/stickers/'+id+'/approve', {method:'POST'}); alert('已通过'); loadPanel('stickers'); }catch(e){ alert(e.message); }
   }
   async function rejectSticker(id){
-    try{ await api('/admin/stickers/'+id+'/reject', {method:'POST'}); alert('已驳回'); loadStickers(); }catch(e){ alert(e.message); }
+    try{ await api('/admin/stickers/'+id+'/reject', {method:'POST'}); alert('已驳回'); loadPanel('stickers'); }catch(e){ alert(e.message); }
   }
 
   // 账号管理
-  async function loadUsers(){
-    try{
-      const data = await api('/admin/users', {params:{pageNum:1, pageSize:50}});
-      const list = data.list || [];
-      document.getElementById('accountsTbody').innerHTML = list.length
-        ? list.map(u=>{
-            let ops = '<button class="btn ghost" onclick="resetPassword('+u.id+')">重置密码</button>';
-            if(u.status===1) ops += '<button class="btn danger" onclick="updateStatus('+u.id+',3)">禁用</button>';
-            else if(u.status===3 || u.status===2) ops += '<button class="btn ok" onclick="updateStatus('+u.id+',1)">启用</button>';
-            return '<tr><td>'+escapeHtml(u.username)+'</td><td>'+escapeHtml(u.email||'')+'</td><td>'+statusBadge(u.status)+'</td><td class="ops">'+ops+'</td></tr>';
-          }).join('')
-        : '<tr><td colspan="4" style="color:var(--t3);text-align:center">暂无账号</td></tr>';
-    }catch(e){ alert(e.message); }
-  }
   async function updateStatus(id, status){
-    try{ await api('/admin/users/'+id+'/status', {method:'PUT', body:{status}}); alert('已更新'); loadUsers(); }catch(e){ alert(e.message); }
+    try{ await api('/admin/users/'+id+'/status', {method:'PUT', body:{status}}); alert('已更新'); loadPanel('accounts'); }catch(e){ alert(e.message); }
   }
   async function resetPassword(id){
     const p = prompt('设置新密码（6-20 字符）：');
@@ -303,47 +533,19 @@
     try{ await api('/admin/users/'+id+'/reset-password', {method:'POST', body:{newPassword:p}}); alert('已重置密码'); }catch(e){ alert(e.message); }
   }
 
-  // 内容管理
-  async function loadPosts(){
-    try{
-      const data = await api('/admin/posts', {params:{pageNum:1, pageSize:50}});
-      const list = data.list || [];
-      document.getElementById('contentTbody').innerHTML = list.length
-        ? list.map(p=>{
-            const summary = (p.content||'').replace(/<[^>]+>/g,'').substring(0,30);
-            return '<tr><td>动态</td><td>'+escapeHtml(summary)+'</td><td>'+escapeHtml(p.author||'')+'</td><td>'+fmtTime(p.createTime)+'</td><td class="ops"><button class="btn danger" onclick="deletePost('+p.id+')">删除</button></td></tr>';
-          }).join('')
-        : '<tr><td colspan="5" style="color:var(--t3);text-align:center">暂无动态</td></tr>';
-    }catch(e){ alert(e.message); }
-  }
-  async function deletePost(id){
-    if(!confirm('确认删除该动态？硬删除不可恢复，互动与图片一并级联删除。')) return;
-    try{ await api('/admin/posts/'+id, {method:'DELETE'}); alert('已删除'); loadPosts(); }catch(e){ alert(e.message); }
-  }
-
-  // 精品/公告发布（管理员发布面板，暂占位）
-  function adminFlagToggle(){
-    const f=document.getElementById('adminChkFeatured').checked;
-    document.getElementById('adminVideoField').style.display=f?'block':'none';
-  }
-  function publishPost(){
-    const f=document.getElementById('adminChkFeatured').checked;
-    const a=document.getElementById('adminChkAnnounce').checked;
-    if(a) alert('公告已发布：置顶广场并推送给全员');
-    else if(f) alert('精品已发布：固定广场可见');
-    else alert('动态已发布到广场');
-  }
   function rich(cmd, val){
     const ed=document.getElementById('adminEditor'); ed.focus();
     document.execCommand(cmd, false, val || null);
   }
-  function richInsertImage(){
-    const ed=document.getElementById('adminEditor'); ed.focus();
-    document.execCommand('insertHTML', false, '<div style="height:120px;background:#eef1f5;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#9aa0a6;font-size:13px;margin:8px 0;">🖼 图片（占位，上传后替换）</div><p><br></p>');
-  }
+  function richInsertImage(){ byId('adminFiles').click(); }
   function richInsertLink(){
-    const url=prompt('请输入链接地址：');
-    if(url){ const ed=document.getElementById('adminEditor'); ed.focus(); document.execCommand('insertHTML', false, '<a href="'+url+'" target="_blank">'+url+'</a>'); }
+    const url=prompt('请输入链接地址');
+    if(!url || !/^https?:\/\//i.test(url)) return;
+    const link=document.createElement('a');
+    link.href=url;
+    link.textContent=url;
+    link.target='_blank';
+    rich('insertHTML',link.outerHTML);
   }
 
   // 权限校验 + 初始化
@@ -351,7 +553,8 @@
     try{
       const me = await api('/user/me');
       if(me.isAdmin !== 1){ location.href='index.html'; return; }
-      loadAudits();
+      adminId=me.id;
+      loadPanel('audit');
     }catch(e){ location.href='index.html'; }
   }
   initAdmin();

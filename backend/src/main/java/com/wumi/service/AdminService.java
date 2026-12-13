@@ -1,5 +1,7 @@
 package com.wumi.service;
 
+import com.wumi.dto.AdminContentQuery;
+
 import java.util.Map;
 
 /** 管理后台服务：审核、用户管理与内容管理。 */
@@ -24,7 +26,7 @@ public interface AdminService {
     void resetPassword(Long id, String newPassword);
 
     /** 分页查询动态列表。 */
-    Map<String, Object> posts(int pageNum, int pageSize);
+    Map<String, Object> posts(AdminContentQuery query);
 
     /** 删除动态（硬删除并级联）。 */
     void deletePost(Long id);

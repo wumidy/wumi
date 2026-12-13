@@ -3,6 +3,7 @@ package com.wumi.service.impl;
 import com.aliyun.oss.OSS;
 import com.aliyun.oss.model.ObjectMetadata;
 import com.wumi.common.BusinessException;
+import com.wumi.common.UserContext;
 import com.wumi.service.OssService;
 import com.wumi.vo.ImageVO;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,7 +52,7 @@ public class OssServiceImpl implements OssService {
     @Override
     public ImageVO uploadImage(MultipartFile file) {
         checkFile(file, IMAGE_MAX, IMAGE_EXTS, "图片");
-        String key = "post/" + uuid() + "." + ext(file.getOriginalFilename());
+        String key = "post/" + UserContext.getRequired() + "/" + uuid() + "." + ext(file.getOriginalFilename());
         putObject(key, file);
         String url = signUrl(key);
         ImageVO vo = new ImageVO();
@@ -86,6 +87,7 @@ public class OssServiceImpl implements OssService {
         }
         try {
             oss.deleteObject(bucket, key);
+            signCache.remove(key);
         } catch (Exception ignored) {
             // 删除 OSS 对象失败不影响主流程
         }

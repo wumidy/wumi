@@ -5,171 +5,182 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>登录 · wumi</title>
 <link rel="stylesheet" href="css/common.css">
+<link rel="icon" href="assets/wumi.svg">
 <style>
-  *{margin:0;padding:0;box-sizing:border-box;}
-  body{
-    font-family:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;
-    background:var(--bg);color:var(--text);min-height:100vh;
-    display:flex;align-items:center;justify-content:center;
+  body {min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:4vh 4vw;background:#eef4fc;}
+  .wrap {width:min(1140px,100%);min-width:0;display:grid;grid-template-columns:52fr 48fr;background:#fff;
+    border-radius:28px;box-shadow:0 24px 80px #193f8114,0 2px 12px #193f8108;overflow:hidden;}
+  .brand {background:#a6dafa url(assets/coast.webp) center 60% /cover;min-height:clamp(640px,82vh,780px);
+    padding:clamp(36px,4vw,60px);color:#153667;}
+  .brand h1 {font-size:clamp(30px,2.6vw,40px);letter-spacing:.04em;line-height:1.48;margin-top:clamp(28px,5vh,54px);}
+  .panel {display:flex;align-items:center;justify-content:center;padding:44px clamp(36px,5vw,78px);min-width:0;}
+  .card {width:100%;max-width:374px;}
+  .panel-body {display:none;}
+  .panel-body.active {display:block;animation:appear .28s ease-out;}
+  @keyframes appear {from{transform:translateY(5px);opacity:.25}}
+  .form-title {font-size:29px;line-height:1.4;font-weight:700;letter-spacing:.03em;}
+  .form-sub {font-size:14px;color:var(--t2);margin:10px 0 34px;line-height:1.7;}
+  .field {margin-bottom:21px;}
+  .field label {display:block;font-size:14px;font-weight:600;margin-bottom:9px;}
+  .field input {width:100%;height:48px;border:1px solid #d9e1ee;border-radius:11px;padding:0 15px;font-size:14px;}
+  .field input:hover {border-color:#a9bde5;}
+  .row-between,.check,.avatar-up,.btn,.link {display:flex;align-items:center;}
+  .row-between {justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 28px;}
+  .check {gap:7px;font-size:13px;color:var(--t2);cursor:pointer;}
+  .check input {width:16px;height:16px;}
+  .link {display:inline-flex;gap:4px;color:var(--primary);font-size:14px;font-weight:600;}
+  .link:hover {text-decoration:underline;}
+  .btn {width:100%;justify-content:center;gap:12px;height:49px;background:var(--primary);color:white;
+    font-size:16px;font-weight:600;border-radius:12px;box-shadow:0 6px 14px #3768ee26;}
+  .btn:hover .icon {transform:translateX(3px);}
+  .btn .icon {transition:transform .2s;}
+  .alert {display:none;margin-bottom:16px;border-radius:9px;font-size:13px;line-height:1.6;padding:10px 14px;}
+  .err {background:#fff0ef;color:var(--danger);}
+  .ok {background:#ecfbf5;color:var(--ok);}
+  .hint {font-size:12px;color:var(--t3);line-height:1.65;margin-top:14px;text-align:center;}
+  .signup {border-top:1px solid var(--line);padding-top:24px;margin-top:32px;text-align:center;color:var(--t2);font-size:14px;}
+  #usernameHelp {margin-top:5px;font-size:12px;line-height:1.6;color:var(--t3);}
+  #bodyReg .field {margin-bottom:12px;}
+  #bodyReg .field input {height:41px;}
+  #bodyReg .field label {margin-bottom:6px;font-size:13px;}
+  #bodyReg .form-sub {margin:5px 0 18px;}
+  #bodyReg .form-title {margin-top:14px;font-size:24px;}
+  .avatar-up {gap:12px;}
+  .preview {display:grid;place-items:center;width:42px;height:42px;background:var(--primary-weak);border-radius:50%;color:var(--primary);}
+  #clearAvatar[hidden] {display:none;}
+  .up-btn {border:1px solid var(--line);border-radius:9px;padding:7px 12px;font-size:13px;color:var(--t2);}
+  .up-btn:hover {background:var(--side-2);}
+  @media(min-width:1000px){
+    body:has(#bodyReg.active) {padding-block:2vh;}
+    .wrap:has(#bodyReg.active) {grid-template-columns:46fr 54fr;}
+    .panel:has(#bodyReg.active) {padding:28px 40px;}
+    .card:has(#bodyReg.active) {max-width:460px;}
+    #bodyReg.active {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;}
+    #bodyReg>* {grid-column:1/-1;}
+    #bodyReg>.field:has(#regPwd,#regPwd2,#regDisplayName,.avatar-up) {grid-column:auto;}
+    #bodyReg .field:has(#regDisplayName) {grid-column:1;}
+    #bodyReg .link {justify-self:start;}
   }
-  .wrap{
-    width:100%;max-width:1180px;height:100vh;display:flex;
-    background:var(--card);border-radius:20px;overflow:hidden;
-    box-shadow:0 10px 40px rgba(31,35,41,.08);
+  @media(max-width:960px){
+    .wrap {grid-template-columns:46fr 54fr;}
+    .brand {padding:36px 28px;}
+    .brand h1 {font-size:26px;}
   }
-  /* 左侧品牌区 */
-  .brand{
-    flex:1.1;display:flex;flex-direction:column;justify-content:center;
-    padding:64px;background:linear-gradient(160deg,#eef2ff 0%,#f7f8fc 100%);
+  @media(max-width:740px){
+    body {display:block;padding:0;background:#fff;}
+    .wrap {display:block;border-radius:0;box-shadow:none;}
+    .brand {min-height:0;height:clamp(148px,26svh,255px);background-position:center 69%;padding:20px;}
+    .wordmark {font-size:22px;background:#fffffff2;border-radius:13px;padding:6px 12px 6px 6px;gap:6px;}
+    .brand h1 {display:none;}
+    .panel {position:relative;background:#fff;border-radius:22px 22px 0 0;margin-top:-18px;padding:30px 7vw;}
+    .form-title {font-size:25px;}
+    .form-sub {margin:6px 0 22px;}
+    .field input {font-size:16px;}
+    .field input::placeholder {font-size:13px;}
+    .signup {margin-top:22px;padding-top:20px;}
+    .wrap:has(#bodyReg.active) .brand {height:110px;}
   }
-  .brand .logo{width:52px;height:52px;border-radius:14px;background:var(--primary);
-    display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;margin-bottom:28px;}
-  .brand h1{font-size:30px;font-weight:700;letter-spacing:.5px;margin-bottom:16px;}
-  .brand p{font-size:15px;color:var(--text-2);line-height:1.9;max-width:380px;}
-  .brand .tags{margin-top:32px;display:flex;flex-wrap:wrap;gap:10px;}
-  .brand .tags span{font-size:13px;color:var(--text-2);background:#fff;border:1px solid var(--line);
-    padding:6px 12px;border-radius:999px;}
-  /* 右侧表单区 */
-  .panel{flex:1;display:flex;align-items:center;justify-content:center;padding:48px;}
-  .card{width:100%;max-width:400px;}
-  .tabs{display:flex;background:#f1f3f6;border-radius:12px;padding:5px;margin-bottom:28px;}
-  .tabs button{flex:1;border:none;background:transparent;padding:10px 0;font-size:15px;
-    color:var(--text-2);cursor:pointer;border-radius:9px;font-weight:500;}
-  .tabs button.active{background:#fff;color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.1);}
-  .form-title{font-size:22px;font-weight:700;margin-bottom:6px;}
-  .form-sub{font-size:13px;color:var(--text-3);margin-bottom:24px;}
-  .field{margin-bottom:18px;}
-  .field label{display:block;font-size:13px;color:var(--text-2);margin-bottom:7px;}
-  .field input[type=text],.field input[type=password],.field input[type=email]{
-    width:100%;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 14px;
-    font-size:14px;background:#fafbfc;outline:none;transition:.15s;}
-  .field input:focus{border-color:var(--primary);background:#fff;}
-  .row-between{display:flex;align-items:center;justify-content:space-between;margin:4px 0 20px;}
-  .check{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-2);cursor:pointer;}
-  .link{font-size:13px;color:var(--primary);cursor:pointer;text-decoration:none;}
-  .btn{width:100%;height:46px;border:none;border-radius:11px;background:var(--primary);color:#fff;
-    font-size:15px;font-weight:600;cursor:pointer;transition:.15s;}
-  .btn:hover{background:#4a6be8;}
-  .hint{font-size:12px;color:var(--text-3);margin-top:8px;line-height:1.6;}
-  .alert{font-size:13px;border-radius:10px;padding:10px 12px;margin-bottom:16px;display:none;}
-  .alert.err{background:#fef2f2;color:var(--danger);border:1px solid #fbd5d7;}
-  .alert.ok{background:#ecfdf3;color:var(--ok);border:1px solid #bbebc9;}
-  /* 验证题为手动输入，无需选项样式 */
-  .avatar-up{display:flex;align-items:center;gap:14px;}
-  .avatar-up .preview{width:52px;height:52px;border-radius:50%;background:#eef1f5;color:var(--text-3);
-    display:flex;align-items:center;justify-content:center;font-size:18px;flex:none;}
-  .avatar-up .up-btn{font-size:13px;color:var(--primary);border:1px dashed var(--primary);
-    border-radius:9px;padding:8px 14px;cursor:pointer;background:#fff;}
-  .panel-body{display:none;}
-  .panel-body.active{display:block;}
-  .footer-note{margin-top:22px;text-align:center;font-size:12px;color:var(--text-3);}
-  @media (max-width:900px){.brand{display:none;}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <!-- 左侧品牌 -->
   <aside class="brand">
-    <div class="logo">◎</div>
-    <h1>wumi</h1>
-    <p>仅面向自己与熟人的私密社交空间。发布图文动态、加入圈子、与好友分享，所有内容按可见性严格隔离。</p>
-    <div class="tags">
-      <span>私密可见性</span><span>圈子群组</span><span>好友关系</span><span>动态 Feed</span>
-    </div>
+    <div class="wordmark">wumi</div>
+    <h1>日常小事，<br>慢慢说给朋友听。</h1>
   </aside>
-
-  <!-- 右侧表单 -->
   <section class="panel">
     <div class="card">
-      <div class="tabs">
-        <button id="tabLogin" class="active" onclick="switchTab('login')">登录</button>
-        <button id="tabReg" onclick="switchTab('reg')">注册申请</button>
-      </div>
-
-      <!-- ============ 登录 ============ -->
       <div class="panel-body active" id="bodyLogin">
         <div class="form-title">欢迎回来</div>
-        <div class="form-sub">仅已启用状态的账号可登录</div>
+        <div class="form-sub">登录 wumi，看看朋友们的新动态。</div>
 
-        <div class="alert err" id="loginAlert"></div>
+        <div class="alert err" role="alert" id="loginAlert"></div>
 
         <div class="field">
-          <label>用户名</label>
-          <input type="text" id="loginUser" placeholder="区分大小写，与注册时一致">
+          <label for="loginUser">用户名</label>
+          <input type="text" id="loginUser" autocomplete="username" placeholder="请输入用户名（区分大小写）">
         </div>
         <div class="field">
-          <label>密码</label>
-          <input type="password" id="loginPwd" placeholder="请输入密码">
+          <label for="loginPwd">密码</label>
+          <input type="password" id="loginPwd" autocomplete="current-password" placeholder="请输入密码">
         </div>
         <div class="row-between">
           <label class="check"><input type="checkbox" id="remember" style="accent-color:var(--primary)"> 记住我（保持 7 天）</label>
-          <span class="link" onclick="alert('忘记密码请联系管理员在后台重置')">忘记密码？</span>
+          <button class="link" type="button" onclick="alert('忘记密码请联系管理员在后台重置')">忘记密码？</button>
         </div>
-        <button class="btn" onclick="doLogin()">登 录</button>
-        <div class="hint">
-          账号状态提示：待审核「账号待审核中，请等待管理员审核」；已驳回「账号申请未通过」；
-          已禁用「账号已被禁用，请联系管理员」；连续失败 5 次「尝试次数过多，请稍后再试」（锁定 10 分钟）。
-        </div>
+        <button class="btn" onclick="doLogin()">登录 <i data-icon="arrow"></i></button>
+        <div class="hint">连续登录失败 5 次后，账号将锁定 10 分钟</div>
+        <div class="signup">还没有账号？ <button class="link" id="tabReg" onclick="switchTab('reg')">申请注册</button></div>
       </div>
 
       <!-- ============ 注册 ============ -->
       <div class="panel-body" id="bodyReg">
+        <button class="link" id="tabLogin" onclick="switchTab('login')"><i data-icon="back"></i>返回登录</button>
         <div class="form-title">申请开通账号</div>
-        <div class="form-sub">申请制注册，提交后等待管理员审核通过</div>
+        <div class="form-sub">管理员审核通过后，就可以登录了。</div>
 
         <div class="alert ok" id="regOk">申请已提交，请等待管理员审核</div>
-        <div class="alert err" id="regAlert"></div>
+        <div class="alert err" role="alert" id="regAlert"></div>
 
         <div class="field">
-          <label>用户名</label>
-          <input type="text" id="regUser" placeholder="3-20 字符，字母/数字/下划线，首字符为字母">
+          <label for="regUser">用户名</label>
+          <input type="text" id="regUser" autocomplete="username" placeholder="请输入用户名" aria-describedby="usernameHelp">
+          <div id="usernameHelp">3–20 个字符，以字母开头，可含数字和下划线。</div>
         </div>
         <div class="field">
-          <label>显示名称（可选）</label>
-          <input type="text" id="regDisplayName" maxlength="30" placeholder="如：小明（留空则显示用户名）">
+          <label for="regPwd">密码</label>
+          <input type="password" id="regPwd" autocomplete="new-password" placeholder="6-20 个字符">
         </div>
         <div class="field">
-          <label>密码</label>
-          <input type="password" id="regPwd" placeholder="6-20 个字符">
+          <label for="regPwd2">确认密码</label>
+          <input type="password" id="regPwd2" autocomplete="new-password" placeholder="再次输入密码">
         </div>
         <div class="field">
-          <label>确认密码</label>
-          <input type="password" id="regPwd2" placeholder="再次输入密码">
+          <label for="regEmail">邮箱</label>
+          <input type="email" id="regEmail" autocomplete="email" placeholder="name@example.com">
         </div>
         <div class="field">
-          <label>邮箱</label>
-          <input type="email" id="regEmail" placeholder="name@example.com">
+          <label for="regDisplayName">显示名称（可选）</label>
+          <input type="text" id="regDisplayName" autocomplete="off" maxlength="30" placeholder="留空时显示用户名">
         </div>
         <div class="field">
           <label>头像（可选）</label>
           <div class="avatar-up">
-            <div class="preview">头像</div>
-            <button type="button" class="up-btn" onclick="alert('支持 jpg/jpeg/png/webp，单张 ≤ 2MB；不上传使用默认头像')">上传头像</button>
+            <div class="preview"><i data-icon="image"></i></div>
+            <input id="regAvatar" type="file" hidden accept=".jpg,.jpeg,.png,.webp" onchange="previewAvatar(this)">
+            <button type="button" class="up-btn" onclick="document.getElementById('regAvatar').click()">上传头像</button>
+            <button type="button" id="clearAvatar" hidden class="link" onclick="previewAvatar()">移除</button>
           </div>
         </div>
         <div class="field">
-          <label>验证题：管理员的网名是？</label>
-          <input type="text" id="regQuiz" placeholder="请手动输入管理员网名">
+          <label for="regQuiz">验证题：管理员的网名是？</label>
+          <input type="text" id="regQuiz" autocomplete="off" placeholder="请手动输入管理员网名">
         </div>
         <button class="btn" onclick="doRegister()">提交申请</button>
-        <div class="hint">答案可为「雾弥」「雾弥东隅」「雾弥雾」任一，需手动输入；注册不发送邮箱验证码，真实性由管理员人工把关。</div>
+        <div class="hint">请填写常用邮箱，方便管理员核对身份。</div>
       </div>
 
-      <div class="footer-note">wumi · 本站不开放公开自助注册</div>
     </div>
   </section>
 </div>
 
+<script src="js/icons.js"></script>
 <script>
+  document.querySelector('.card').addEventListener('keydown', e => {
+    if(e.key==='Enter' && !e.isComposing && e.target.matches('input:not([type=checkbox])')){
+      e.target.closest('.panel-body').querySelector('.btn').click();
+    }
+  });
   function switchTab(type){
-    document.getElementById('tabLogin').classList.toggle('active', type==='login');
-    document.getElementById('tabReg').classList.toggle('active', type==='reg');
     document.getElementById('bodyLogin').classList.toggle('active', type==='login');
     document.getElementById('bodyReg').classList.toggle('active', type==='reg');
+    document.getElementById('regOk').style.display='none';
+    window.scrollTo(0,0);
   }
   function showAlert(id, msg){
     const el=document.getElementById(id);
     el.textContent=msg; el.style.display='block';
+    el.scrollIntoView({block:'nearest'});
   }
   async function doLogin(){
     const u=document.getElementById('loginUser').value.trim();
@@ -179,10 +190,30 @@
     if(!p) return showAlert('loginAlert','请输入密码');
     try{
       const data=await api('/auth/login',{method:'POST',body:{username:u,password:p,remember}});
-      setToken(data.token);
+      setToken(data.token, remember);
       location.href='index.html';
     }catch(e){
       showAlert('loginAlert', e.message);
+    }
+  }
+  let avatarPreview;
+  function previewAvatar(input){
+    const picker=document.getElementById('regAvatar');
+    const preview=document.querySelector('.preview');
+    if(avatarPreview) URL.revokeObjectURL(avatarPreview);
+    const file=input?.files[0];
+    if(file && /[.](jpe?g|png|webp)$/i.test(file.name) && file.size<=2*1024*1024){
+      avatarPreview=URL.createObjectURL(file);
+      preview.style.background='center / cover url("'+avatarPreview+'")';
+      preview.innerHTML='';
+      document.getElementById('clearAvatar').hidden=false;
+      document.getElementById('regAlert').style.display='none';
+    }else{
+      picker.value='';
+      preview.style.background='';
+      preview.innerHTML=wumiIcon('image');
+      document.getElementById('clearAvatar').hidden=true;
+      if(file) showAlert('regAlert','请选择不超过 2 MB 的 JPG、PNG 或 WebP 图片');
     }
   }
   async function doRegister(){
@@ -199,9 +230,19 @@
     if(!quiz) return showAlert('regAlert','请回答验证题');
     if(!['雾弥','雾弥东隅','雾弥雾'].includes(quiz)) return showAlert('regAlert','验证题回答错误，无法提交申请');
     try{
-      await api('/auth/register',{method:'POST',body:{username:u,password:p,email:em,quiz,displayName:dn}});
+      const body={username:u,password:p,email:em,quiz,displayName:dn};
+      const avatar=document.getElementById('regAvatar').files[0];
+      const options={method:'POST'};
+      if(avatar){
+        const formData=new FormData();
+        Object.entries(body).forEach(([key,value])=>formData.append(key,value));
+        formData.append('avatar',avatar);
+        options.formData=formData;
+      } else options.body=body;
+      await api('/auth/register',options);
+      previewAvatar();
       document.getElementById('regAlert').style.display='none';
-      document.getElementById('regOk').style.display='block';
+      showAlert('regOk','申请已提交，请等待管理员审核');
       setTimeout(()=>switchTab('login'),1200);
     }catch(e){
       showAlert('regAlert', e.message);
